@@ -1,0 +1,498 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Helpers
+    // =========================================================================
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.size() >= 5
+        && request.auth.token.email.size() <= 160;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string
+        && slug.size() >= 3
+        && slug.size() <= 64
+        && slug.matches('^[a-z0-9\\-]+$');
+    }
+
+    function normalizedEmailId() {
+      return request.auth.token.email.lower().replace('[^a-z0-9\\-]', '_');
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email.lower() == 'cabscryptocontacto@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser()
+        && exists(/databases/$(database)/documents/admins/$(normalizedEmailId()))
+        && get(/databases/$(database)/documents/admins/$(normalizedEmailId())).data.email == request.auth.token.email.lower()
+      );
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints (Synchronized with firebase-blueprint.json)
+    // =========================================================================
+
+    function isValidAdminMember(data, adminId) {
+      return data.keys().hasAll(['email', 'displayName', 'addedBy', 'addedByEmail', 'createdAt'])
+        && data.keys().hasOnly(['email', 'displayName', 'addedBy', 'addedByEmail', 'createdAt'])
+        && data.email is string
+        && data.email.size() >= 5
+        && data.email.size() <= 160
+        && data.email.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$')
+        && data.email.replace('[^a-z0-9\\-]', '_') == adminId
+        && data.displayName is string
+        && data.displayName.size() <= 100
+        && data.addedBy is string
+        && data.addedBy.size() >= 1
+        && data.addedBy.size() <= 128
+        && data.addedByEmail is string
+        && data.addedByEmail.size() >= 5
+        && data.addedByEmail.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    function isValidEvent(data, eventId) {
+      return data.keys().hasAll([
+          'slug', 'title', 'description', 'merchName', 'merchStock',
+          'eventDate', 'location', 'feedbackPrompt', 'status',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'slug', 'title', 'description', 'merchName', 'merchStock',
+          'eventDate', 'location', 'feedbackPrompt', 'status',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidSlug(data.slug)
+        && data.slug == eventId
+        && data.title is string
+        && data.title.size() >= 3
+        && data.title.size() <= 120
+        && data.description is string
+        && data.description.size() >= 10
+        && data.description.size() <= 1500
+        && data.merchName is string
+        && data.merchName.size() >= 2
+        && data.merchName.size() <= 120
+        && data.merchStock is int
+        && data.merchStock >= 0
+        && data.merchStock <= 100000
+        && data.eventDate is string
+        && data.eventDate.size() <= 60
+        && data.location is string
+        && data.location.size() <= 120
+        && data.feedbackPrompt is string
+        && data.feedbackPrompt.size() <= 240
+        && data.status in ['active', 'closed']
+        && data.createdBy is string
+        && data.createdBy.size() >= 1
+        && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+          'eventId', 'eventTitle', 'merchName',
+          'userId', 'userName', 'userEmail', 'userPhoto',
+          'githubUrl', 'deployUrl', 'feedbackRating', 'feedbackText', 'notes',
+          'passCode', 'status', 'adminNote', 'reviewedBy',
+          'createdAt', 'updatedAt', 'reviewedAt', 'claimedAt'
+        ])
+        && data.keys().hasOnly([
+          'eventId', 'eventTitle', 'merchName',
+          'userId', 'userName', 'userEmail', 'userPhoto',
+          'githubUrl', 'deployUrl', 'feedbackRating', 'feedbackText', 'notes',
+          'passCode', 'status', 'adminNote', 'reviewedBy',
+          'createdAt', 'updatedAt', 'reviewedAt', 'claimedAt'
+        ])
+        && isValidSlug(data.eventId)
+        && data.eventTitle is string
+        && data.eventTitle.size() >= 1
+        && data.eventTitle.size() <= 120
+        && data.merchName is string
+        && data.merchName.size() >= 1
+        && data.merchName.size() <= 120
+        && data.userId is string
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.userName is string
+        && data.userName.size() >= 1
+        && data.userName.size() <= 100
+        && data.userEmail is string
+        && data.userEmail.size() >= 5
+        && data.userEmail.size() <= 160
+        && data.userPhoto is string
+        && data.userPhoto.size() <= 500
+        && data.githubUrl is string
+        && data.githubUrl.size() >= 12
+        && data.githubUrl.size() <= 300
+        && data.githubUrl.matches('^https://(www\\.)?github\\.com/[A-Za-z0-9_.\\-]+(/[A-Za-z0-9_./?=&%#\\-]*)?$')
+        && data.deployUrl is string
+        && data.deployUrl.size() >= 10
+        && data.deployUrl.size() <= 300
+        && data.deployUrl.matches('^https?://[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}(/.*)?$')
+        && data.feedbackRating is int
+        && data.feedbackRating >= 1
+        && data.feedbackRating <= 5
+        && data.feedbackText is string
+        && data.feedbackText.size() >= 5
+        && data.feedbackText.size() <= 1500
+        && data.notes is string
+        && data.notes.size() <= 1000
+        && data.passCode is string
+        && data.passCode.size() >= 8
+        && data.passCode.size() <= 12
+        && data.passCode.matches('^POW-[A-Z0-9]{4,8}$')
+        && data.status in ['pending', 'changes_requested', 'approved', 'merch_claimed']
+        && data.adminNote is string
+        && data.adminNote.size() <= 500
+        && data.reviewedBy is string
+        && data.reviewedBy.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (data.reviewedAt == null || data.reviewedAt is timestamp)
+        && (data.claimedAt == null || data.claimedAt is timestamp);
+    }
+
+    function isValidRanking(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'userName', 'userPhoto',
+          'approvedCount', 'claimedCount', 'approvedEventIds',
+          'lastEventTitle', 'isPublic', 'lastApprovedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'userName', 'userPhoto',
+          'approvedCount', 'claimedCount', 'approvedEventIds',
+          'lastEventTitle', 'isPublic', 'lastApprovedAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userName is string
+        && data.userName.size() >= 1
+        && data.userName.size() <= 100
+        && data.userPhoto is string
+        && data.userPhoto.size() <= 500
+        && data.approvedCount is int
+        && data.approvedCount >= 1
+        && data.approvedCount <= 10000
+        && data.claimedCount is int
+        && data.claimedCount >= 0
+        && data.claimedCount <= data.approvedCount
+        && data.approvedEventIds is list
+        && data.approvedEventIds.size() >= 1
+        && data.approvedEventIds.size() <= 100
+        && data.approvedEventIds[0] is string
+        && isValidSlug(data.approvedEventIds[0])
+        && data.lastEventTitle is string
+        && data.lastEventTitle.size() >= 1
+        && data.lastEventTitle.size() <= 120
+        && data.isPublic is bool
+        && data.isPublic == true
+        && data.lastApprovedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'displayName', 'headline',
+          'githubUsername', 'portfolioUrl', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'displayName', 'headline',
+          'githubUsername', 'portfolioUrl', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.headline is string
+        && data.headline.size() <= 100
+        && data.githubUsername is string
+        && data.githubUsername.size() <= 39
+        && (
+          data.githubUsername == ''
+          || data.githubUsername.matches('^[a-zA-Z0-9]([a-zA-Z0-9\\-]{0,37}[a-zA-Z0-9])?$')
+        )
+        && data.portfolioUrl is string
+        && data.portfolioUrl.size() <= 300
+        && (
+          data.portfolioUrl == ''
+          || data.portfolioUrl.matches('^https?://[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}(/.*)?$')
+        )
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection: /admins/{adminId}
+    // =========================================================================
+    match /admins/{adminId} {
+      // PII isolated: user may only check their own normalized email doc; admins may read all
+      allow get: if isValidId(adminId)
+        && isVerifiedUser()
+        && (adminId == normalizedEmailId() || isAdmin());
+
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(adminId)
+        && isValidAdminMember(incoming(), adminId)
+        && incoming().addedBy == request.auth.uid
+        && incoming().addedByEmail == request.auth.token.email.lower()
+        && incoming().createdAt == request.time
+        && isAdmin();
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(adminId)
+        && isAdmin();
+    }
+
+    // =========================================================================
+    // Collection: /events/{eventId}
+    // =========================================================================
+    match /events/{eventId} {
+      // Publicly readable by slug (no PII stored) so QR attendees see instructions before login
+      allow get: if isValidId(eventId);
+
+      // List restricted to active events for public/attendees, or all events for admins
+      allow list: if resource.data.status == 'active' || isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(eventId)
+        && isValidEvent(incoming(), eventId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && isValidId(eventId)
+        && isValidEvent(incoming(), eventId)
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'merchName', 'merchStock',
+          'eventDate', 'location', 'feedbackPrompt', 'status', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isVerifiedUser()
+        && isValidId(eventId)
+        && isAdmin();
+    }
+
+    // =========================================================================
+    // Collection: /submissions/{submissionId}
+    // =========================================================================
+    match /submissions/{submissionId} {
+      // PII isolated: strictly owner (or checking own non-existent deterministic ID) or verified admin
+      allow get: if isValidId(submissionId)
+        && isSignedIn()
+        && (
+          (resource == null && submissionId.matches('^[a-z0-9\\-]+__' + request.auth.uid + '$'))
+          || (resource != null && existing().userId == request.auth.uid)
+          || isAdmin()
+        );
+
+      // Secure list query: strictly own records or verified admin
+      allow list: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(submissionId)
+        && isValidSubmission(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().userEmail == request.auth.token.email.lower()
+        && submissionId == incoming().eventId + '__' + request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().adminNote == ''
+        && incoming().reviewedBy == ''
+        && incoming().reviewedAt == null
+        && incoming().claimedAt == null
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/events/$(incoming().eventId))
+        && get(/databases/$(database)/documents/events/$(incoming().eventId)).data.status == 'active';
+
+      allow update: if isVerifiedUser()
+        && isValidId(submissionId)
+        && isValidSubmission(incoming())
+        && incoming().eventId == existing().eventId
+        && incoming().eventTitle == existing().eventTitle
+        && incoming().merchName == existing().merchName
+        && incoming().userId == existing().userId
+        && incoming().userEmail == existing().userEmail
+        && incoming().passCode == existing().passCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 2: Attendee edits / resubmits evidence while pending or changes_requested
+          (
+            existing().userId == request.auth.uid
+            && existing().status in ['pending', 'changes_requested']
+            && incoming().status == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'userName', 'userPhoto', 'githubUrl', 'deployUrl',
+              'feedbackRating', 'feedbackText', 'notes', 'status', 'updatedAt'
+            ])
+          )
+          ||
+          // Tier 1: Admin reviews (approve, request changes, or reset to pending)
+          (
+            isAdmin()
+            && existing().status != 'merch_claimed'
+            && incoming().status in ['pending', 'approved', 'changes_requested']
+            && incoming().reviewedBy == request.auth.token.email.lower()
+            && incoming().reviewedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'adminNote', 'reviewedBy', 'reviewedAt', 'updatedAt'
+            ])
+          )
+          ||
+          // Tier 1: Admin confirms merch delivery at stand (approved -> merch_claimed)
+          (
+            isAdmin()
+            && existing().status == 'approved'
+            && incoming().status == 'merch_claimed'
+            && incoming().reviewedBy == request.auth.token.email.lower()
+            && incoming().claimedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'adminNote', 'reviewedBy', 'claimedAt', 'updatedAt'
+            ])
+          )
+          ||
+          // Tier 1: Admin override to undo an accidental merch claim (merch_claimed -> approved)
+          (
+            isAdmin()
+            && existing().status == 'merch_claimed'
+            && incoming().status == 'approved'
+            && incoming().reviewedBy == request.auth.token.email.lower()
+            && incoming().claimedAt == null
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'adminNote', 'reviewedBy', 'claimedAt', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(submissionId)
+        && isAdmin();
+    }
+
+    // =========================================================================
+    // Collection: /rankings/{userId}
+    // =========================================================================
+    match /rankings/{userId} {
+      // Publicly readable PII-free leaderboard entries
+      allow get: if isValidId(userId)
+        && (resource == null || existing().isPublic == true || isAdmin());
+
+      // Secure list query: explicitly enforces resource.data.isPublic == true
+      allow list: if resource.data.isPublic == true || isAdmin();
+
+      // Strictly admin-managed aggregates derived from verified approvals
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidRanking(incoming(), userId)
+        && incoming().lastApprovedAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidRanking(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().isPublic == existing().isPublic
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'userName', 'userPhoto', 'approvedCount', 'claimedCount',
+          'approvedEventIds', 'lastEventTitle', 'lastApprovedAt', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isVerifiedUser()
+        && isValidId(userId)
+        && isAdmin();
+    }
+
+    // =========================================================================
+    // Collection: /profiles/{userId}
+    // =========================================================================
+    match /profiles/{userId} {
+      // Strictly owner (or checking own non-existent profile doc) or verified admin
+      allow get: if isValidId(userId)
+        && isSignedIn()
+        && (
+          (resource == null && userId == request.auth.uid)
+          || (resource != null && existing().userId == request.auth.uid)
+          || isAdmin()
+        );
+
+      // List strictly restricted to verified admins for enriching submission reviews
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidProfile(incoming(), userId)
+        && userId == request.auth.uid
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidProfile(incoming(), userId)
+        && userId == request.auth.uid
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'headline', 'githubUsername', 'portfolioUrl', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(userId)
+        && (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}

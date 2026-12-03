@@ -1,0 +1,820 @@
+import { useMemo, useState } from 'react';
+import {
+  Area,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ComposedChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { BarChart3, Gift, Plus } from 'lucide-react';
+import {
+  buildEventCompletionRows,
+  buildMerchPaceSeries,
+  formatPickupDuration,
+  type EventCompletionRow,
+  type MerchPaceGranularity,
+  type MerchPacePoint,
+} from '@/src/lib/analyticsMetrics';
+import type { EventItem, Submission } from '@/src/types';
+
+interface AnalyticsPanelProps {
+  events: EventItem[];
+  submissions: Submission[];
+  loading: boolean;
+  selectedSlug: string | null;
+  onSelectEvent: (slug: string) => void;
+  onCreateEvent: () => void;
+  onOpenStand: () => void;
+}
+
+interface EventTooltipPayloadItem {
+  payload?: EventCompletionRow;
+}
+
+interface PaceTooltipPayloadItem {
+  payload?: MerchPacePoint;
+}
+
+function SubmissionsTooltip({
+  active,
+  payload,
+}: {
+  active?: boolean;
+  payload?: EventTooltipPayloadItem[];
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+  const row = payload[0]?.payload;
+  if (!row) return null;
+
+  return (
+    <div className="bg-[#161B22] border border-[#2D3643] rounded-xl px-3.5 py-3 shadow-xl text-xs space-y-2 min-w-[210px]">
+      <div>
+        <p className="font-display font-semibold text-[#F3F5F7] text-sm">{row.title}</p>
+        <p className="font-mono text-[11px] text-[#94A3B8]">{row.slug}</p>
+      </div>
+      <div className="space-y-1 pt-1.5 border-t border-[#242B35] font-mono tabular-nums">
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-[#94A3B8]">Envíos totales</span>
+          <span className="font-semibold text-[#F3F5F7]">{row.total}</span>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-[#22C55E]">Merch entregada</span>
+          <span className="text-[#F3F5F7]">{row.claimed}</span>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-[#A3E635]">Aprobados por retirar</span>
+          <span className="text-[#F3F5F7]">{row.approvedReady}</span>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-[#F59E0B]">Pendientes</span>
+          <span className="text-[#F3F5F7]">{row.pending}</span>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-[#EF4444]">Requiere ajustes</span>
+          <span className="text-[#F3F5F7]">{row.changesRequested}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CompletionRateTooltip({
+  active,
+  payload,
+}: {
+  active?: boolean;
+  payload?: EventTooltipPayloadItem[];
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+  const row = payload[0]?.payload;
+  if (!row) return null;
+
+  return (
+    <div className="bg-[#161B22] border border-[#2D3643] rounded-xl px-3.5 py-3 shadow-xl text-xs space-y-2 min-w-[225px]">
+      <div>
+        <p className="font-display font-semibold text-[#F3F5F7] text-sm">{row.title}</p>
+        <p className="font-mono text-[11px] text-[#94A3B8]">{row.slug}</p>
+      </div>
+      <div className="space-y-1 pt-1.5 border-t border-[#242B35] font-mono tabular-nums">
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-[#A3E635]">Completitud de tareas</span>
+          <span className="font-semibold text-[#A3E635]">{row.completionRate.toFixed(1)}%</span>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-[#94A3B8]">Tareas completadas</span>
+          <span className="text-[#F3F5F7]">
+            {row.completedTotal} / {row.total}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-[#22C55E]">Merch retirada</span>
+          <span className="text-[#F3F5F7]">
+            {row.claimed} ({row.merchClaimRate.toFixed(1)}%)
+          </span>
+        </div>
+        {row.merchStock > 0 && row.stockUsageRate !== null && (
+          <div className="flex items-center justify-between gap-4 pt-1 border-t border-[#242B35]">
+            <span className="text-[#94A3B8]">Uso de stock</span>
+            <span className="text-[#F3F5F7]">
+              {row.claimed} / {row.merchStock} ({row.stockUsageRate.toFixed(0)}%)
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function MerchPaceTooltip({
+  active,
+  payload,
+  stockLimit,
+}: {
+  active?: boolean;
+  payload?: PaceTooltipPayloadItem[];
+  stockLimit?: number | null;
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+  const point = payload[0]?.payload;
+  if (!point) return null;
+
+  return (
+    <div className="bg-[#161B22] border border-[#2D3643] rounded-xl px-3.5 py-3 shadow-xl text-xs space-y-2 min-w-[215px]">
+      <p className="font-display font-semibold text-[#F3F5F7] text-sm">{point.fullLabel}</p>
+      <div className="space-y-1 pt-1.5 border-t border-[#242B35] font-mono tabular-nums">
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-[#A3E635]">Entregas en franja</span>
+          <span className="font-semibold text-[#F3F5F7]">{point.delivered}</span>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-[#22C55E]">Acumulado entregado</span>
+          <span className="font-semibold text-[#22C55E]">{point.cumulative}</span>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-[#94A3B8]">Tareas aprobadas</span>
+          <span className="text-[#D1D5DB]">{point.approvedInBucket}</span>
+        </div>
+        {stockLimit && stockLimit > 0 ? (
+          <div className="flex items-center justify-between gap-4 pt-1 border-t border-[#242B35]">
+            <span className="text-[#94A3B8]">Stock restante</span>
+            <span className="text-[#F3F5F7]">
+              {Math.max(0, stockLimit - point.cumulative)} / {stockLimit}
+            </span>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+const GRANULARITY_LABELS: { id: MerchPaceGranularity; label: string }[] = [
+  { id: 'auto', label: 'Auto' },
+  { id: '30m', label: '30 min' },
+  { id: '1h', label: 'Por hora' },
+  { id: '1d', label: 'Por día' },
+];
+
+export function AnalyticsPanel({
+  events,
+  submissions,
+  loading,
+  selectedSlug,
+  onSelectEvent,
+  onCreateEvent,
+  onOpenStand,
+}: AnalyticsPanelProps) {
+  const [scope, setScope] = useState<'all' | 'active'>('all');
+  const [paceEventFilter, setPaceEventFilter] = useState<string>('all');
+  const [granularity, setGranularity] = useState<MerchPaceGranularity>('auto');
+
+  const scopedEvents = useMemo(
+    () => (scope === 'active' ? events.filter((e) => e.status === 'active') : events),
+    [events, scope]
+  );
+
+  const scopedEventSlugs = useMemo(
+    () => new Set(scopedEvents.map((e) => e.slug)),
+    [scopedEvents]
+  );
+
+  const effectivePaceEventFilter = useMemo(() => {
+    if (paceEventFilter === 'all') return 'all';
+    return scopedEventSlugs.has(paceEventFilter) ? paceEventFilter : 'all';
+  }, [paceEventFilter, scopedEventSlugs]);
+
+  const scopedSubmissions = useMemo(
+    () => submissions.filter((s) => scopedEventSlugs.has(s.eventId)),
+    [submissions, scopedEventSlugs]
+  );
+
+  const eventRows = useMemo(
+    () => buildEventCompletionRows(scopedEvents, scopedSubmissions),
+    [scopedEvents, scopedSubmissions]
+  );
+
+  const merchPace = useMemo(
+    () => buildMerchPaceSeries(scopedSubmissions, granularity, effectivePaceEventFilter),
+    [scopedSubmissions, granularity, effectivePaceEventFilter]
+  );
+
+  const selectedPaceEvent = useMemo(
+    () =>
+      effectivePaceEventFilter === 'all'
+        ? null
+        : scopedEvents.find((e) => e.slug === effectivePaceEventFilter) ?? null,
+    [scopedEvents, effectivePaceEventFilter]
+  );
+
+  const totals = useMemo(() => {
+    let totalSubmissions = 0;
+    let totalCompleted = 0;
+    let totalClaimed = 0;
+    let totalPending = 0;
+
+    for (const r of eventRows) {
+      totalSubmissions += r.total;
+      totalCompleted += r.completedTotal;
+      totalClaimed += r.claimed;
+      totalPending += r.pending;
+    }
+
+    const globalCompletionRate =
+      totalSubmissions > 0 ? (totalCompleted / totalSubmissions) * 100 : 0;
+    const globalPassClaimRate =
+      totalCompleted > 0 ? (totalClaimed / totalCompleted) * 100 : 0;
+
+    return {
+      totalSubmissions,
+      totalCompleted,
+      totalClaimed,
+      totalPending,
+      globalCompletionRate,
+      globalPassClaimRate,
+    };
+  }, [eventRows]);
+
+  if (loading) {
+    return (
+      <section className="space-y-6">
+        <div className="h-24 rounded-2xl bg-[#11151B] border border-[#242B35] animate-pulse" />
+        <div className="h-80 rounded-2xl bg-[#11151B] border border-[#242B35] animate-pulse" />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="h-80 rounded-2xl bg-[#11151B] border border-[#242B35] animate-pulse" />
+          <div className="h-80 rounded-2xl bg-[#11151B] border border-[#242B35] animate-pulse" />
+        </div>
+      </section>
+    );
+  }
+
+  if (events.length === 0) {
+    return (
+      <section className="bg-[#11151B] border border-[#242B35] rounded-2xl p-8 sm:p-12 text-center max-w-xl mx-auto my-8 space-y-5">
+        <div className="w-12 h-12 rounded-xl bg-[#161B22] border border-[#242B35] flex items-center justify-center mx-auto text-[#A3E635]">
+          <BarChart3 className="w-6 h-6" />
+        </div>
+        <div className="space-y-2">
+          <h1 className="font-display text-2xl font-bold text-[#F3F5F7]">
+            Aún no hay datos de estadísticas
+          </h1>
+          <p className="text-sm text-[#94A3B8] leading-relaxed">
+            Crea tu primer evento y recibe envíos de asistentes para visualizar la tasa de
+            completitud de tareas por evento y el ritmo de entrega de merch en tiempo real.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onCreateEvent}
+          className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[48px] rounded-xl bg-[#A3E635] text-[#090B0E] text-sm font-semibold hover:bg-[#bef264] transition-colors"
+        >
+          <Plus className="w-4 h-4" />
+          Crear primer evento
+        </button>
+      </section>
+    );
+  }
+
+  const paceStockLimit =
+    selectedPaceEvent && selectedPaceEvent.merchStock > 0
+      ? selectedPaceEvent.merchStock
+      : null;
+
+  const granularityCaption =
+    merchPace.resolvedGranularity === '30m'
+      ? 'Intervalos de 30 minutos'
+      : merchPace.resolvedGranularity === '1h'
+        ? 'Intervalos por hora'
+        : 'Intervalos por día';
+
+  return (
+    <section className="space-y-6">
+      {/* Header + Scope Filter */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-[#F3F5F7]">
+            Estadísticas y rendimiento
+          </h1>
+          <p className="text-sm text-[#94A3B8] mt-1">
+            Tasa de completitud de tareas por evento y ritmo de entrega de merch en tiempo real.
+          </p>
+        </div>
+
+        <div className="inline-flex p-1 rounded-xl bg-[#11151B] border border-[#242B35] self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setScope('all')}
+            className={`px-3.5 py-1.5 min-h-[34px] rounded-lg text-xs font-medium transition-colors whitespace-nowrap tabular-nums ${
+              scope === 'all'
+                ? 'bg-[#161B22] text-[#A3E635]'
+                : 'text-[#94A3B8] hover:text-[#F3F5F7]'
+            }`}
+          >
+            Todos los eventos ({events.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setScope('active')}
+            className={`px-3.5 py-1.5 min-h-[34px] rounded-lg text-xs font-medium transition-colors whitespace-nowrap tabular-nums ${
+              scope === 'active'
+                ? 'bg-[#161B22] text-[#A3E635]'
+                : 'text-[#94A3B8] hover:text-[#F3F5F7]'
+            }`}
+          >
+            Solo activos ({events.filter((e) => e.status === 'active').length})
+          </button>
+        </div>
+      </div>
+
+      {/* 4-column Global KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 border border-[#242B35] rounded-2xl bg-[#11151B] divide-y lg:divide-y-0 divide-x-0 sm:divide-x divide-[#242B35] overflow-hidden">
+        <div className="p-4 sm:p-5">
+          <p className="text-xs text-[#94A3B8]">Tasa global de completitud</p>
+          <p className="font-mono text-2xl font-semibold text-[#A3E635] tabular-nums mt-1">
+            {totals.totalSubmissions > 0 ? `${totals.globalCompletionRate.toFixed(1)}%` : '—'}
+          </p>
+          <p className="text-xs text-[#64748B] mt-1 font-mono tabular-nums">
+            {totals.totalCompleted} de {totals.totalSubmissions} tareas aprobadas
+          </p>
+        </div>
+        <div className="p-4 sm:p-5">
+          <p className="text-xs text-[#94A3B8]">Merch entregada</p>
+          <p className="font-mono text-2xl font-semibold text-[#22C55E] tabular-nums mt-1">
+            {totals.totalClaimed}
+          </p>
+          <p className="text-xs text-[#64748B] mt-1 font-mono tabular-nums">
+            {totals.totalCompleted > 0
+              ? `${totals.globalPassClaimRate.toFixed(0)}% de pases canjeados`
+              : `${totals.totalPending} pendientes`}
+          </p>
+        </div>
+        <div className="p-4 sm:p-5">
+          <p className="text-xs text-[#94A3B8]">Ritmo de entrega</p>
+          <p className="font-mono text-2xl font-semibold text-[#F3F5F7] tabular-nums mt-1">
+            {merchPace.deliveriesPerHour !== null
+              ? `${merchPace.deliveriesPerHour} / h`
+              : '—'}
+          </p>
+          <p className="text-xs text-[#64748B] mt-1 font-mono tabular-nums truncate">
+            {merchPace.peakDelivered > 0 && merchPace.peakLabel
+              ? `Pico: ${merchPace.peakDelivered} (${merchPace.peakLabel})`
+              : 'Sin entregas registradas'}
+          </p>
+        </div>
+        <div className="p-4 sm:p-5">
+          <p className="text-xs text-[#94A3B8]">Tiempo medio de retiro</p>
+          <p className="font-mono text-2xl font-semibold text-[#F3F5F7] tabular-nums mt-1">
+            {formatPickupDuration(merchPace.avgPickupMinutes)}
+          </p>
+          <p className="text-xs text-[#64748B] mt-1">Desde aprobación hasta stand</p>
+        </div>
+      </div>
+
+      {eventRows.length === 0 ? (
+        <div className="bg-[#11151B] border border-[#242B35] rounded-2xl p-8 text-center text-sm text-[#94A3B8]">
+          No hay eventos activos en este filtro. Cambia a &ldquo;Todos los eventos&rdquo; para ver
+          el histórico completo.
+        </div>
+      ) : (
+        <>
+          {/* Featured Full-Width Time Series: Merch Delivery Pace Over Time */}
+          <div className="bg-[#11151B] border border-[#242B35] rounded-2xl p-5 sm:p-6 space-y-5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div>
+                <h2 className="font-display text-base font-bold text-[#F3F5F7]">
+                  Ritmo de entrega de merch a lo largo del tiempo
+                </h2>
+                <p className="text-xs text-[#94A3B8] mt-0.5">
+                  Entregas confirmadas en el stand por franja horaria y acumulado total ·{' '}
+                  {granularityCaption}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <select
+                  aria-label="Filtrar ritmo por evento"
+                  value={effectivePaceEventFilter}
+                  onChange={(e) => setPaceEventFilter(e.target.value)}
+                  className="px-3 py-1.5 min-h-[36px] rounded-lg bg-[#090B0E] border border-[#242B35] text-xs text-[#F3F5F7] focus:border-[#A3E635] focus:outline-none max-w-[220px]"
+                >
+                  <option value="all">Todos los eventos ({scopedEvents.length})</option>
+                  {scopedEvents.map((evt) => (
+                    <option key={evt.slug} value={evt.slug}>
+                      {evt.title}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="inline-flex p-0.5 rounded-lg bg-[#090B0E] border border-[#242B35]">
+                  {GRANULARITY_LABELS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setGranularity(item.id)}
+                      className={`px-2.5 py-1 min-h-[30px] rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                        granularity === item.id
+                          ? 'bg-[#161B22] text-[#A3E635]'
+                          : 'text-[#94A3B8] hover:text-[#F3F5F7]'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {merchPace.points.length === 0 ? (
+              <div className="border border-dashed border-[#242B35] rounded-xl py-10 px-6 text-center space-y-3">
+                <p className="text-sm font-medium text-[#F3F5F7]">
+                  Todavía no hay entregas de merch registradas en este filtro
+                </p>
+                <p className="text-xs text-[#94A3B8] max-w-md mx-auto leading-relaxed">
+                  En cuanto confirmes entregas de pases digitales en el stand, aquí se graficará el
+                  ritmo por franja horaria y la curva acumulada en tiempo real.
+                </p>
+                <button
+                  type="button"
+                  onClick={onOpenStand}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[38px] rounded-lg border border-[#242B35] text-xs font-medium text-[#A3E635] hover:border-[#A3E635] transition-colors whitespace-nowrap"
+                >
+                  <Gift className="w-3.5 h-3.5" />
+                  Ir al stand de merch
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#94A3B8]">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-xs bg-[#A3E635]" />
+                      Entregas por franja
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-0.5 bg-[#22C55E]" />
+                      Acumulado entregado
+                    </span>
+                    {paceStockLimit && (
+                      <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                        <span className="w-3 border-t border-dashed border-[#64748B]" />
+                        Stock objetivo ({paceStockLimit})
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-mono tabular-nums text-[#D1D5DB]">
+                    Total entregado: {merchPace.totalDelivered}
+                  </span>
+                </div>
+
+                <div className="h-72 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ComposedChart
+                      data={merchPace.points}
+                      margin={{ top: 10, right: 8, left: -16, bottom: 4 }}
+                    >
+                      <defs>
+                        <linearGradient id="merchCumulativeFill" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#22C55E" stopOpacity={0.28} />
+                          <stop offset="95%" stopColor="#22C55E" stopOpacity={0.0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid
+                        stroke="#242B35"
+                        strokeDasharray="3 3"
+                        vertical={false}
+                      />
+                      <XAxis
+                        dataKey="label"
+                        tick={{ fill: '#94A3B8', fontSize: 11 }}
+                        axisLine={{ stroke: '#242B35' }}
+                        tickLine={false}
+                        minTickGap={24}
+                      />
+                      <YAxis
+                        yAxisId="left"
+                        allowDecimals={false}
+                        tick={{ fill: '#94A3B8', fontSize: 11 }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        yAxisId="right"
+                        orientation="right"
+                        allowDecimals={false}
+                        tick={{ fill: '#64748B', fontSize: 11 }}
+                        axisLine={false}
+                        tickLine={false}
+                        domain={
+                          paceStockLimit
+                            ? [0, Math.max(paceStockLimit, merchPace.totalDelivered)]
+                            : ['auto', 'auto']
+                        }
+                      />
+                      <Tooltip
+                        cursor={{ fill: 'rgba(148, 163, 184, 0.08)' }}
+                        content={<MerchPaceTooltip stockLimit={paceStockLimit} />}
+                      />
+                      {paceStockLimit && (
+                        <ReferenceLine
+                          yAxisId="right"
+                          y={paceStockLimit}
+                          stroke="#64748B"
+                          strokeDasharray="4 4"
+                        />
+                      )}
+                      <Bar
+                        yAxisId="left"
+                        dataKey="delivered"
+                        name="Entregas por franja"
+                        fill="#A3E635"
+                        radius={[4, 4, 0, 0]}
+                        maxBarSize={32}
+                      />
+                      <Area
+                        yAxisId="right"
+                        type="monotone"
+                        dataKey="cumulative"
+                        name="Acumulado"
+                        stroke="#22C55E"
+                        strokeWidth={2}
+                        fill="url(#merchCumulativeFill)"
+                        dot={{ r: 3, fill: '#22C55E', strokeWidth: 0 }}
+                        activeDot={{ r: 5, fill: '#A3E635', stroke: '#090B0E', strokeWidth: 2 }}
+                      />
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Two Recharts Panels Side-by-Side */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Chart 1: Tasa de completitud de tareas por evento (%) */}
+            <div className="bg-[#11151B] border border-[#242B35] rounded-2xl p-5 sm:p-6 space-y-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-base font-bold text-[#F3F5F7]">
+                    Tasa de completitud de tareas por evento
+                  </h2>
+                  <p className="text-xs text-[#94A3B8] mt-0.5">
+                    Tareas aprobadas y porcentaje con merch retirada sobre envíos totales
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#94A3B8]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-[#A3E635]" />
+                    Completitud (%)
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-[#22C55E]" />
+                    Merch retirada (%)
+                  </span>
+                </div>
+              </div>
+
+              <div className="h-72 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={eventRows}
+                    margin={{ top: 8, right: 12, left: -10, bottom: 8 }}
+                  >
+                    <CartesianGrid
+                      stroke="#242B35"
+                      strokeDasharray="3 3"
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="shortLabel"
+                      tick={{ fill: '#94A3B8', fontSize: 11 }}
+                      axisLine={{ stroke: '#242B35' }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      domain={[0, 100]}
+                      tickFormatter={(v) => `${v}%`}
+                      tick={{ fill: '#94A3B8', fontSize: 11 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      cursor={{ fill: 'rgba(148, 163, 184, 0.08)' }}
+                      content={<CompletionRateTooltip />}
+                    />
+                    <Bar
+                      dataKey="completionRate"
+                      name="Completitud de tareas"
+                      fill="#A3E635"
+                      radius={[4, 4, 0, 0]}
+                      maxBarSize={28}
+                    />
+                    <Bar
+                      dataKey="merchClaimRate"
+                      name="Merch retirada"
+                      fill="#22C55E"
+                      radius={[4, 4, 0, 0]}
+                      maxBarSize={28}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            {/* Chart 2: Envíos totales por evento (stacked by status) */}
+            <div className="bg-[#11151B] border border-[#242B35] rounded-2xl p-5 sm:p-6 space-y-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-base font-bold text-[#F3F5F7]">
+                    Envíos totales por evento
+                  </h2>
+                  <p className="text-xs text-[#94A3B8] mt-0.5">
+                    Desglose por estado de validación y entrega
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#94A3B8]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-[#22C55E]" />
+                    Entregada
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-[#A3E635]" />
+                    Aprobado
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-[#F59E0B]" />
+                    Pendiente
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-[#EF4444]" />
+                    Ajustes
+                  </span>
+                </div>
+              </div>
+
+              <div className="h-72 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={eventRows}
+                    margin={{ top: 8, right: 12, left: -16, bottom: 8 }}
+                  >
+                    <CartesianGrid
+                      stroke="#242B35"
+                      strokeDasharray="3 3"
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="shortLabel"
+                      tick={{ fill: '#94A3B8', fontSize: 11 }}
+                      axisLine={{ stroke: '#242B35' }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      tick={{ fill: '#94A3B8', fontSize: 11 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      cursor={{ fill: 'rgba(148, 163, 184, 0.08)' }}
+                      content={<SubmissionsTooltip />}
+                    />
+                    <Bar
+                      dataKey="claimed"
+                      stackId="submissions"
+                      name="Merch entregada"
+                      fill="#22C55E"
+                      maxBarSize={44}
+                    />
+                    <Bar
+                      dataKey="approvedReady"
+                      stackId="submissions"
+                      name="Aprobados"
+                      fill="#A3E635"
+                      maxBarSize={44}
+                    />
+                    <Bar
+                      dataKey="pending"
+                      stackId="submissions"
+                      name="Pendientes"
+                      fill="#F59E0B"
+                      maxBarSize={44}
+                    />
+                    <Bar
+                      dataKey="changesRequested"
+                      stackId="submissions"
+                      name="Ajustes"
+                      fill="#EF4444"
+                      radius={[4, 4, 0, 0]}
+                      maxBarSize={44}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </div>
+
+          {/* High-Density Per-Event Breakdown Table */}
+          <div className="bg-[#11151B] border border-[#242B35] rounded-2xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#242B35] flex items-center justify-between text-xs text-[#94A3B8]">
+              <span className="font-medium text-[#F3F5F7]">
+                Detalle comparativo por evento
+              </span>
+              <span>Haz clic en un evento para inspeccionar su QR y bandeja</span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[#242B35] text-xs text-[#94A3B8]">
+                    <th className="py-3 px-4 font-medium">Evento</th>
+                    <th className="py-3 px-4 font-medium">Estado</th>
+                    <th className="py-3 px-4 font-medium text-right">Envíos</th>
+                    <th className="py-3 px-4 font-medium text-right">Completadas</th>
+                    <th className="py-3 px-4 font-medium text-right">Tasa completitud</th>
+                    <th className="py-3 px-4 font-medium text-right">Merch entregada</th>
+                    <th className="py-3 px-4 font-medium text-right">Canje pases</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#242B35] text-sm">
+                  {eventRows.map((row) => {
+                    const isCurrent = row.slug === selectedSlug;
+                    return (
+                      <tr
+                        key={row.slug}
+                        onClick={() => onSelectEvent(row.slug)}
+                        className={`transition-colors cursor-pointer ${
+                          isCurrent ? 'bg-[#161B22]' : 'hover:bg-[#161B22]/70'
+                        }`}
+                      >
+                        <td className="py-3 px-4">
+                          <p className="font-medium text-[#F3F5F7] truncate max-w-[240px]">
+                            {row.title}
+                          </p>
+                          <p className="text-xs font-mono text-[#64748B] truncate max-w-[240px]">
+                            {row.slug}
+                          </p>
+                        </td>
+                        <td className="py-3 px-4 text-xs whitespace-nowrap">
+                          <span
+                            className={
+                              row.status === 'active'
+                                ? 'text-[#A3E635] font-medium'
+                                : 'text-[#94A3B8]'
+                            }
+                          >
+                            {row.status === 'active' ? 'Activo' : 'Cerrado'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono text-xs text-[#F3F5F7] tabular-nums">
+                          {row.total}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono text-xs text-[#A3E635] tabular-nums">
+                          {row.completedTotal}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono text-xs font-semibold text-[#F3F5F7] tabular-nums">
+                          {row.total > 0 ? `${row.completionRate.toFixed(1)}%` : '—'}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono text-xs text-[#22C55E] tabular-nums">
+                          {row.claimed}
+                          {row.merchStock > 0 && (
+                            <span className="text-[#64748B]"> / {row.merchStock}</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono text-xs text-[#D1D5DB] tabular-nums">
+                          {row.completedTotal > 0 ? `${row.passClaimRate.toFixed(0)}%` : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
