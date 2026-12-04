@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-218 -218 436 490">
+  <defs>
+    <linearGradient id="shell" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#e2a251"/><stop offset=".55" stop-color="#946036"/><stop offset=".76" stop-color="#693b2b"/>
+      <stop offset=".9" stop-color="#381e29"/><stop offset="1" stop-color="#ad7342"/>
+    </linearGradient>
+    <linearGradient id="brass">
+      <stop stop-color="#522b35"/><stop offset=".28" stop-color="#d99350"/><stop offset=".46" stop-color="#ffe4a1"/><stop offset=".65" stop-color="#986044"/><stop offset="1" stop-color="#3c2030"/>
+    </linearGradient>
+    <linearGradient id="pedestal" x2="0" y2="1">
+      <stop stop-color="#51314a"/><stop offset=".55" stop-color="#251a32"/><stop offset="1" stop-color="#100d1b"/>
+    </linearGradient>
+    <radialGradient id="shadow">
+      <stop stop-color="#05040b" stop-opacity=".85"/><stop offset="1" stop-color="#05040b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="0" cy="259" rx="168" ry="13" fill="url(#shadow)"/>
+  <path d="M-70 231Q-65 228-57 226H56Q63 226 69 231L105 243Q110 245 110 248L105 258H-105L-110 250Q-112 245-105 243Z" fill="url(#pedestal)" stroke="#120d1b" stroke-width="2"/>
+  <path d="M-108 246-68 232H67L108 246 102 249H-101Z" fill="url(#brass)"/>
+  <path d="M-103 252H103L101 258H-101Z" fill="#794b39"/>
+  <path d="M-34 171H34L49 221 65 233Q32 245 0 243-34 245-65 233L-48 221Z" fill="url(#pedestal)" stroke="#623c53" stroke-width="2"/>
+  <path d="M-30 192H30L35 229Q0 235-35 229Z" fill="url(#brass)"/>
+  <path d="M-20 198H20L24 225Q0 230-24 225Z" fill="#332438"/>
+  <circle cx="0" cy="8" r="210" fill="url(#shell)" stroke="#241529" stroke-width="2"/>
+  <path d="M-167 138Q-81 229 0 217 91 227 165 142" fill="none" stroke="#edaf62" stroke-opacity=".58" stroke-width="2"/>
+  <path d="M-124 185Q0 254 124 185" fill="none" stroke="#2b1926" stroke-width="2"/>
+  <path d="M-17 247H17" stroke="#eeb777" stroke-width="1.5" stroke-linecap="round"/>
+</svg>

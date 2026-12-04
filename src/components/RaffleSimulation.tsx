@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Gift, RotateCw, Sparkles, Trophy, Users } from 'lucide-react';
 import { drawSimulatedWinners, landingRotation, parseDemoNames, sectorAtPointer, wheelProgress } from '@/src/lib/raffleSimulation';
+import cabinetUrl from '@/src/assets/raffle-cabinet.svg?no-inline';
 import './raffle-simulation.css';
 
 const DEMO_NAMES = ['Amaya', 'Bruno', 'Catalina', 'Dante', 'Elena', 'Francisco', 'Gabriela', 'Hugo'].join('\n');
@@ -18,8 +19,8 @@ function shorten(name: string, max: number) {
   return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : name;
 }
 
-const Wheel = memo(function Wheel({ people, winner, rotor }: {
-  people: Person[]; winner?: string; rotor: (node: SVGGElement | null) => void;
+const Wheel = memo(function Wheel({ people, winner, settledAngle = 0, rotor }: {
+  people: Person[]; winner?: string; settledAngle?: number; rotor: (node: SVGGElement | null) => void;
 }) {
   const width = 360 / Math.max(people.length, 1);
   return (
@@ -29,18 +30,29 @@ const Wheel = memo(function Wheel({ people, winner, rotor }: {
           <stop stopColor="#fff0b9" /><stop offset=".38" stopColor="#bb8031" />
           <stop offset=".68" stopColor="#f5cb77" /><stop offset="1" stopColor="#7a501f" />
         </linearGradient>
+        <linearGradient id="raffle-bevel" x2="0" y2="1">
+          <stop stopColor="#f5cb7d" /><stop offset=".21" stopColor="#5e3633" />
+          <stop offset=".57" stopColor="#311d2c" /><stop offset=".88" stopColor="#ad744b" />
+          <stop offset="1" stopColor="#e8b56b" />
+        </linearGradient>
+        <radialGradient id="raffle-medallion" cx=".36" cy=".25" r=".8">
+          <stop stopColor="#76506b" /><stop offset=".55" stopColor="#352039" /><stop offset="1" stopColor="#170e20" />
+        </radialGradient>
         <radialGradient id="raffle-gloss" cx=".35" cy=".25" r=".8">
           <stop stopColor="#fff" stopOpacity=".16" /><stop offset=".52" stopOpacity="0" />
           <stop offset="1" stopColor="#050409" stopOpacity=".23" />
         </radialGradient>
       </defs>
-      <circle r="207" fill="#100c16" stroke="url(#raffle-rim)" strokeWidth="7" />
+      <circle r="207" fill="#1a1122" stroke="url(#raffle-rim)" strokeWidth="7" />
+      <circle r="200" fill="none" stroke="url(#raffle-bevel)" strokeWidth="12" />
+      <circle r="191" fill="#100c16" stroke="#120d19" strokeWidth="4" />
       <g ref={rotor}>
         {people.length === 0 && <circle r="185" fill="#211b2c" stroke="#453b51" strokeWidth="2" strokeDasharray="5 6" />}
         {people.map((person, i) => {
           const angle = i * width;
           const path = `M 0 0 L ${xy(angle - width / 2, 188)} A 188 188 0 ${width > 180 ? 1 : 0} 1 ${xy(angle + width / 2, 188)} Z`;
-          const flip = angle > 90 && angle < 270;
+          const visibleAngle = Math.round((angle + settledAngle) * 1000) / 1000 % 360;
+          const flip = visibleAngle > 180;
           const selected = person.id === winner;
           const palette = (i === people.length - 1 && i % COLORS.length === 0 && i > 0) ? 6 : i % COLORS.length;
           const label = people.length > 16 ? number(i) : shorten(person.name, 10);
@@ -63,7 +75,10 @@ const Wheel = memo(function Wheel({ people, winner, rotor }: {
             fill={i % 4 === 0 ? '#ffe1a5' : '#bd8450'} />
         ))}
       </g>
-      <circle r="39" fill="#171220" stroke="url(#raffle-rim)" strokeWidth="4" />
+      <path d="M-181 -100 A207 207 0 0 1 -67 -196" fill="none" stroke="#fff3ce" strokeOpacity=".74" strokeWidth="2" strokeLinecap="round" />
+      <path d="M135 157 A207 207 0 0 0 196 67" fill="none" stroke="#f8d595" strokeOpacity=".5" strokeWidth="1.5" strokeLinecap="round" />
+      <ellipse cy="5" rx="40" ry="41" fill="#120b18" fillOpacity=".55" />
+      <circle r="39" fill="url(#raffle-medallion)" stroke="url(#raffle-rim)" strokeWidth="4" />
       <circle r="30" fill="none" stroke="#7a5b3b" strokeWidth="1" />
       <path d="M0 -17 5 -5 17 0 5 5 0 17 -5 5 -17 0 -5 -5Z" fill="#ffda87" />
     </svg>
@@ -176,8 +191,11 @@ export default function RaffleSimulation() {
             <span>{roster.length ? `Premio ${currentPrize} de ${count}` : 'Sin participantes'}</span>
           </div>
           <div className="raffle-wheel-wrap">
-            <div className="raffle-needle" aria-hidden="true"><svg viewBox="0 0 38 48"><path d="M4 5Q19 -2 34 5L30 24 19 45 8 24Z" fill="#ffdc86" stroke="#371e13" strokeWidth="2" /><path d="M19 8 19 36 28 19 29 8Z" fill="#d88b38" /></svg></div>
-            <Wheel people={wheelPeople} winner={lastWinner?.id} rotor={attachRotor} />
+            <img src={cabinetUrl} className="raffle-cabinet" alt="" width={436} height={490} decoding="async" />
+            <div className="raffle-needle" aria-hidden="true">
+              <svg viewBox="0 0 38 48"><path d="M2 7Q19 -3 36 7L33 23 19 47 5 23Z" fill="#331b27" /><path d="M4 5Q19 -2 34 5L30 24 19 45 8 24Z" fill="#ffdc86" stroke="#5c2d21" strokeWidth="2" /><path d="M19 8 19 36 28 19 29 8Z" fill="#c97b39" /><path d="M7 7 16 5 11 15Z" fill="#fff0b3" /><circle cx="19" cy="8" r="2" fill="#7c5038" /></svg>
+            </div>
+            <Wheel people={wheelPeople} winner={lastWinner?.id} settledAngle={lastWinner ? angle.current : 0} rotor={attachRotor} />
           </div>
           <div className="raffle-spot" role="status" aria-live="polite" aria-atomic="true">
             {lastWinner ? (

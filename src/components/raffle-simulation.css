@@ -17,8 +17,9 @@
 .raffle-stage-top svg, .raffle-settings h2 svg, .raffle-results h2 svg { flex:none; color:#ffda8c; }
 .raffle-stage-top > span, .raffle-settings h2 span { border:1px solid #594767; border-radius:100px; padding:.28rem .56rem; color:#e2d4ee; font-size:.75rem; font-weight:700; white-space:nowrap; }
 .raffle-wheel-wrap { position:relative; margin:.8rem auto .25rem; width:min(100%, 25rem); max-width:100%; }
-.raffle-wheel { width:100%; height:auto; display:block; filter:drop-shadow(0 13px 15px #0c0718b3); font-family:system-ui,sans-serif; }
-.raffle-needle { width:clamp(26px, 9%, 38px); position:absolute; z-index:1; left:50%; top:-2%; transform:translateX(-50%); filter:drop-shadow(0 3px 2px #140d15); }
+.raffle-cabinet { display:block; width:100%; height:auto; user-select:none; pointer-events:none; }
+.raffle-wheel { position:absolute; inset:0 0 auto; width:100%; height:auto; display:block; font-family:system-ui,sans-serif; }
+.raffle-needle { width:clamp(26px, 9%, 38px); position:absolute; z-index:1; left:50%; top:-1.8%; transform:translateX(-50%); filter:drop-shadow(0 3px 2px #140d15); }
 .raffle-needle svg { width:100%; display:block; }
 .raffle-spot { display:grid; justify-items:center; align-content:center; text-align:center; min-height:4.1rem; overflow-wrap:anywhere; padding:.2rem .15rem; }
 .raffle-spot span { display:inline-flex; gap:.42rem; align-items:center; color:#dac5ec; font-size:.7rem; font-weight:800; letter-spacing:.085em; text-transform:uppercase; }
@@ -46,7 +47,7 @@
 .raffle-page :is(button,a,textarea,select):focus-visible { outline:2px solid #ffdfa0; outline-offset:3px; }
 @media (min-width: 770px) {
   .raffle-layout { grid-template-columns:minmax(0,1.42fr) minmax(0,1fr); align-items:start; }
-  .raffle-wheel-wrap { width:min(100%, 24rem); }
+  .raffle-wheel-wrap { width:min(100%, 23rem); }
 }
 @media (prefers-reduced-motion:no-preference) {
   .raffle-reveal { animation:raffle-reveal .38s ease-out both; }
