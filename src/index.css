@@ -71,3 +71,10 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Keep the submission form readable without mobile Safari zooming on input focus. */
+@media (max-width: 639px) {
+  .attendee-page :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
+    font-size: 1rem;
+  }
+}

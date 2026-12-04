@@ -137,7 +137,7 @@ export function DigitalMerchPass({ submission, onEdit }: DigitalMerchPassProps) 
             <p className="text-xs font-medium text-[#848E9C] mb-1">
               Nota del equipo organizador
             </p>
-            <p className="text-sm text-[#EAECEF] leading-relaxed">{submission.adminNote}</p>
+            <p className="text-sm text-[#EAECEF] leading-relaxed [overflow-wrap:anywhere]">{submission.adminNote}</p>
           </div>
         )}
 
@@ -201,7 +201,7 @@ export function DigitalMerchPass({ submission, onEdit }: DigitalMerchPassProps) 
                   <button
                     type="button"
                     onClick={() => setZoomScreenshot(true)}
-                    className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-lg bg-[#1E2329] border border-[#2B3139] text-xs font-medium text-[#F0B90B] hover:border-[#F0B90B] transition-colors"
+                    className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[44px] rounded-lg bg-[#1E2329] border border-[#2B3139] text-xs font-medium text-[#F0B90B] hover:border-[#F0B90B] transition-colors"
                   >
                     <ImageIcon className="w-4 h-4 shrink-0" />
                     Ver pantallazo adjunto
@@ -212,7 +212,7 @@ export function DigitalMerchPass({ submission, onEdit }: DigitalMerchPassProps) 
                     href={submission.githubUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-lg bg-[#1E2329] border border-[#2B3139] text-xs font-medium text-[#EAECEF] hover:border-[#F0B90B] transition-colors max-w-full"
+                    className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[44px] rounded-lg bg-[#1E2329] border border-[#2B3139] text-xs font-medium text-[#EAECEF] hover:border-[#F0B90B] transition-colors max-w-full"
                   >
                     <Github className="w-4 h-4 text-[#848E9C] shrink-0" />
                     <span className="truncate max-w-[200px]">GitHub</span>
@@ -224,7 +224,7 @@ export function DigitalMerchPass({ submission, onEdit }: DigitalMerchPassProps) 
                     href={submission.deployUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-lg bg-[#1E2329] border border-[#2B3139] text-xs font-medium text-[#EAECEF] hover:border-[#F0B90B] transition-colors max-w-full"
+                    className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[44px] rounded-lg bg-[#1E2329] border border-[#2B3139] text-xs font-medium text-[#EAECEF] hover:border-[#F0B90B] transition-colors max-w-full"
                   >
                     <Globe className="w-4 h-4 text-[#848E9C] shrink-0" />
                     <span className="truncate max-w-[200px]">Despliegue en vivo</span>

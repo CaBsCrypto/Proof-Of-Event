@@ -97,7 +97,7 @@ export function Hero(props: HeroProps) {
             <button
               type="button"
               onClick={onStartSubmission}
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-xl bg-[#F0B90B] text-[#0B0E11] text-sm font-semibold hover:bg-[#FCD535] transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-xl bg-[#F0B90B] text-[#0B0E11] text-sm font-semibold hover:bg-[#FCD535] transition-colors"
             >
               {hasSubmission ? 'Ver mi entrega y pase' : 'Entregar mi trabajo'}
               <ArrowDown className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -176,7 +176,7 @@ export function Hero(props: HeroProps) {
                 value={codeInput}
                 onChange={(e) => onCodeInputChange(e.target.value)}
                 placeholder="Ingresa el código o enlace del evento (ej. build-day-2026)"
-                className="flex-1 px-4 py-3 min-h-[48px] rounded-xl bg-[#181A20] border border-[#2B3139] text-sm font-mono text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none"
+                className="min-w-0 flex-1 px-4 py-3 min-h-[48px] rounded-xl bg-[#181A20] border border-[#2B3139] text-base sm:text-sm font-mono text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none"
               />
               <button
                 type="submit"

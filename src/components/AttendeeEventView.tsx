@@ -490,7 +490,7 @@ export function AttendeeEventView({
               <button
                 type="button"
                 onClick={() => void logout()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[40px] rounded-lg border border-[#2B3139] text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] hover:border-[#474D57] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-lg border border-[#2B3139] text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] hover:border-[#474D57] transition-colors whitespace-nowrap shrink-0"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 Salir
@@ -500,7 +500,7 @@ export function AttendeeEventView({
                 type="button"
                 onClick={() => void loginWithGoogle()}
                 disabled={signingIn}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-lg bg-[#F0B90B] text-[#0B0E11] text-xs font-semibold hover:bg-[#FCD535] transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-lg bg-[#F0B90B] text-[#0B0E11] text-xs font-semibold hover:bg-[#FCD535] transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 Acceder
@@ -510,7 +510,7 @@ export function AttendeeEventView({
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10">
+      <main className="attendee-page flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-10">
         {eventLoading ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-5 h-80 rounded-2xl bg-[#181A20] border border-[#2B3139] animate-pulse" />
@@ -567,144 +567,9 @@ export function AttendeeEventView({
             />
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-            {/* Left Column: Event Brief, Scarcity Narrative & Merch Showcase */}
-            <aside className="order-2 lg:order-1 lg:col-span-5 space-y-5">
-              <div className="bg-[#181A20] border border-[#2B3139] border-t-2 border-t-[#F0B90B] rounded-2xl overflow-hidden">
-                <div className="relative h-44 sm:h-48 bg-[#1E2329] overflow-hidden">
-                  {!imgFailed ? (
-                    <img
-                      src={MERCH_BANNER_IMAGE}
-                      alt={`Merch del evento: ${event.merchName}`}
-                      referrerPolicy="no-referrer"
-                      onError={() => setImgFailed(true)}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-[#1E2329] to-[#0B0E11] flex items-center justify-center">
-                      <Gift className="w-10 h-10 text-[#F0B90B]" />
-                    </div>
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#181A20] via-[#181A20]/50 to-transparent" />
-                  <div className="absolute bottom-4 left-5 right-5">
-                    <p className="text-xs text-[#F0B90B] font-medium">
-                      Edición limitada de merch
-                    </p>
-                    <p className="font-display text-lg font-bold text-[#EAECEF] leading-snug">
-                      {event.merchName}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Event Details */}
-                <div className="p-5 sm:p-6 space-y-4">
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#848E9C]">
-                      <span
-                        className={
-                          event.status === 'active'
-                            ? 'text-[#F0B90B] font-medium'
-                            : 'text-[#F6465D] font-medium'
-                        }
-                      >
-                        {event.status === 'active' ? 'Envíos abiertos' : 'Envíos cerrados'}
-                      </span>
-                      {event.eventDate && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="inline-flex items-center gap-1">
-                            <Calendar className="w-3.5 h-3.5" />
-                            {event.eventDate}
-                          </span>
-                        </>
-                      )}
-                      {event.location && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="w-3.5 h-3.5" />
-                            {event.location}
-                          </span>
-                        </>
-                      )}
-                    </div>
-
-                    <h2 className="font-display text-2xl font-bold tracking-tight text-[#EAECEF]">
-                      {event.title}
-                    </h2>
-                  </div>
-
-                  {/* Gamified Speed + Internal Raffle Narrative */}
-                  {(event.raffleEnabled || event.speedWinnersCount > 0 || hasItemizedMerch) && (
-                    <div className="pt-4 border-t border-[#2B3139] space-y-3">
-                      <p className="text-xs font-semibold text-[#F0B90B] flex items-center gap-1.5">
-                        <Zap className="w-3.5 h-3.5" />
-                        Dinámica: Proof of Work + Velocidad
-                      </p>
-
-                      <div className="space-y-2 text-xs text-[#B7BDC6] leading-relaxed">
-                        {event.speedWinnersCount > 0 && (
-                          <p>
-                            <span className="text-[#EAECEF] font-semibold">
-                              {event.speedWinnersCount === 1
-                                ? '1.º más rápido validado:'
-                                : `Top ${event.speedWinnersCount} más rápidos validados:`}
-                            </span>{' '}
-                            elige premio directo en el stand (Bolsa o Polera).
-                          </p>
-                        )}
-                        {event.raffleEnabled && (
-                          <p className="flex items-start gap-1.5">
-                            <Dices className="w-3.5 h-3.5 text-[#0ECB81] shrink-0 mt-0.5" />
-                            <span>
-                              <span className="text-[#EAECEF] font-semibold">
-                                Lotería Interna:
-                              </span>{' '}
-                              todas las demás entregas aprobadas entran al sorteo en vivo por el
-                              merch restante y desbloquean su certificado oficial.
-                            </span>
-                          </p>
-                        )}
-                      </div>
-
-                      {hasItemizedMerch && (
-                        <div className="grid grid-cols-2 gap-2.5 pt-1">
-                          <div className="px-3 py-2.5 rounded-xl bg-[#0B0E11] border border-[#2B3139] flex items-center justify-between">
-                            <span className="inline-flex items-center gap-1.5 text-xs text-[#848E9C]">
-                              <Shirt className="w-3.5 h-3.5 text-[#F0B90B]" />
-                              Poleras
-                            </span>
-                            <span className="font-mono text-sm font-semibold text-[#EAECEF] tabular-nums">
-                              {event.shirtStock}
-                            </span>
-                          </div>
-                          <div className="px-3 py-2.5 rounded-xl bg-[#0B0E11] border border-[#2B3139] flex items-center justify-between">
-                            <span className="inline-flex items-center gap-1.5 text-xs text-[#848E9C]">
-                              <ShoppingBag className="w-3.5 h-3.5 text-[#F0B90B]" />
-                              Bolsas
-                            </span>
-                            <span className="font-mono text-sm font-semibold text-[#EAECEF] tabular-nums">
-                              {event.bagStock}
-                            </span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {!hasItemizedMerch && event.merchStock > 0 && (
-                    <div className="pt-4 border-t border-[#2B3139] flex items-center justify-between text-xs text-[#848E9C]">
-                      <span>Stock disponible de merch</span>
-                      <span className="font-mono text-[#EAECEF] tabular-nums">
-                        {event.merchStock} unidades
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </aside>
 
             {/* Right Column: Auth Gate, Offline Queue Card, Live Digital Pass, or Proof-of-Work Form */}
-            <section id="pow-workspace" aria-label="Mi entrega" tabIndex={-1} className="order-1 lg:order-2 lg:col-span-7 space-y-5 scroll-mt-20">
+            <section id="pow-workspace" aria-label="Mi entrega" tabIndex={-1} className="min-w-0 lg:col-span-7 space-y-5 scroll-mt-20">
               {!isOnline && (
                 <div
                   role="status"
@@ -890,7 +755,9 @@ export function AttendeeEventView({
                       Entrega tu trabajo
                     </h2>
                     <p className="text-sm text-[#848E9C] leading-relaxed">
-                      Inicia sesión con Google para subir tu evidencia y volver a consultar el estado desde este enlace.
+                      {event.status === 'closed'
+                        ? 'Inicia sesión con la misma cuenta para consultar una entrega anterior. No se aceptan nuevos trabajos.'
+                        : 'Inicia sesión con Google para subir tu evidencia y volver a consultar el estado desde este enlace.'}
                     </p>
                   </div>
 
@@ -956,9 +823,9 @@ export function AttendeeEventView({
                   onSubmit={handleSubmit}
                   onPaste={handlePasteScreenshot}
                   noValidate
-                  className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-5 sm:p-7 space-y-6"
+                  className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-4 sm:p-7 space-y-6"
                 >
-                  <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#2B3139]">
+                  <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#2B3139]">
                     <div>
                       <h2 className="font-display text-xl font-bold text-[#EAECEF]">
                         {editingOfflineDraft
@@ -967,7 +834,7 @@ export function AttendeeEventView({
                             ? 'Actualizar tu Proof of Work'
                             : 'Enviar tu tarea (Proof of Work)'}
                       </h2>
-                      <p className="text-xs text-[#848E9C] mt-1">
+                      <p className="text-xs text-[#848E9C] mt-1 [overflow-wrap:anywhere]">
                         {user
                           ? `Enviando como ${user.displayName || user.email} · ${user.email}`
                           : 'Guardado sin conexión · Se asociará a tu cuenta de Google cuando vuelvas a tener señal'}
@@ -1343,6 +1210,141 @@ export function AttendeeEventView({
                 </form>
               )}
             </section>
+            {/* Secondary: event and reward details */}
+            <aside className="min-w-0 lg:col-span-5 space-y-5">
+              <div className="bg-[#181A20] border border-[#2B3139] border-t-2 border-t-[#F0B90B] rounded-2xl overflow-hidden">
+                <div className="relative h-44 sm:h-48 bg-[#1E2329] overflow-hidden">
+                  {!imgFailed ? (
+                    <img
+                      src={MERCH_BANNER_IMAGE}
+                      alt={`Merch del evento: ${event.merchName}`}
+                      referrerPolicy="no-referrer"
+                      onError={() => setImgFailed(true)}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-gradient-to-br from-[#1E2329] to-[#0B0E11] flex items-center justify-center">
+                      <Gift className="w-10 h-10 text-[#F0B90B]" />
+                    </div>
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#181A20] via-[#181A20]/50 to-transparent" />
+                  <div className="absolute bottom-4 left-5 right-5">
+                    <p className="text-xs text-[#F0B90B] font-medium">
+                      Edición limitada de merch
+                    </p>
+                    <p className="font-display text-lg font-bold text-[#EAECEF] leading-snug">
+                      {event.merchName}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Event Details */}
+                <div className="p-5 sm:p-6 space-y-4">
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#848E9C]">
+                      <span
+                        className={
+                          event.status === 'active'
+                            ? 'text-[#F0B90B] font-medium'
+                            : 'text-[#F6465D] font-medium'
+                        }
+                      >
+                        {event.status === 'active' ? 'Envíos abiertos' : 'Envíos cerrados'}
+                      </span>
+                      {event.eventDate && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1">
+                            <Calendar className="w-3.5 h-3.5" />
+                            {event.eventDate}
+                          </span>
+                        </>
+                      )}
+                      {event.location && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="w-3.5 h-3.5" />
+                            {event.location}
+                          </span>
+                        </>
+                      )}
+                    </div>
+
+                    <h2 className="font-display text-2xl font-bold tracking-tight text-[#EAECEF]">
+                      {event.title}
+                    </h2>
+                  </div>
+
+                  {/* Gamified Speed + Internal Raffle Narrative */}
+                  {(event.raffleEnabled || event.speedWinnersCount > 0 || hasItemizedMerch) && (
+                    <div className="pt-4 border-t border-[#2B3139] space-y-3">
+                      <p className="text-xs font-semibold text-[#F0B90B] flex items-center gap-1.5">
+                        <Zap className="w-3.5 h-3.5" />
+                        Dinámica: Proof of Work + Velocidad
+                      </p>
+
+                      <div className="space-y-2 text-xs text-[#B7BDC6] leading-relaxed">
+                        {event.speedWinnersCount > 0 && (
+                          <p>
+                            <span className="text-[#EAECEF] font-semibold">
+                              {event.speedWinnersCount === 1
+                                ? '1.º más rápido validado:'
+                                : `Top ${event.speedWinnersCount} más rápidos validados:`}
+                            </span>{' '}
+                            elige premio directo en el stand (Bolsa o Polera).
+                          </p>
+                        )}
+                        {event.raffleEnabled && (
+                          <p className="flex items-start gap-1.5">
+                            <Dices className="w-3.5 h-3.5 text-[#0ECB81] shrink-0 mt-0.5" />
+                            <span>
+                              <span className="text-[#EAECEF] font-semibold">
+                                Lotería Interna:
+                              </span>{' '}
+                              todas las demás entregas aprobadas entran al sorteo en vivo por el
+                              merch restante y desbloquean su certificado oficial.
+                            </span>
+                          </p>
+                        )}
+                      </div>
+
+                      {hasItemizedMerch && (
+                        <div className="grid grid-cols-2 gap-2.5 pt-1">
+                          <div className="px-3 py-2.5 rounded-xl bg-[#0B0E11] border border-[#2B3139] flex items-center justify-between">
+                            <span className="inline-flex items-center gap-1.5 text-xs text-[#848E9C]">
+                              <Shirt className="w-3.5 h-3.5 text-[#F0B90B]" />
+                              Poleras
+                            </span>
+                            <span className="font-mono text-sm font-semibold text-[#EAECEF] tabular-nums">
+                              {event.shirtStock}
+                            </span>
+                          </div>
+                          <div className="px-3 py-2.5 rounded-xl bg-[#0B0E11] border border-[#2B3139] flex items-center justify-between">
+                            <span className="inline-flex items-center gap-1.5 text-xs text-[#848E9C]">
+                              <ShoppingBag className="w-3.5 h-3.5 text-[#F0B90B]" />
+                              Bolsas
+                            </span>
+                            <span className="font-mono text-sm font-semibold text-[#EAECEF] tabular-nums">
+                              {event.bagStock}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {!hasItemizedMerch && event.merchStock > 0 && (
+                    <div className="pt-4 border-t border-[#2B3139] flex items-center justify-between text-xs text-[#848E9C]">
+                      <span>Stock disponible de merch</span>
+                      <span className="font-mono text-[#EAECEF] tabular-nums">
+                        {event.merchStock} unidades
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </aside>
             </div>
           </div>
         )}
