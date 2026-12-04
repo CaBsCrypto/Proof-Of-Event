@@ -56,3 +56,15 @@
 
 .raffle-edit { display:grid; place-items:center; }
 @media (min-width: 770px) { .raffle-edit { display:none; } }
+
+
+.raffle-roster > p { display:flex; align-items:baseline; justify-content:space-between; gap:.5rem; }
+.raffle-roster > p span:first-child { color:#f6e8ff; font-weight:800; font-size:.86rem; }
+.raffle-roster li b { display:grid; min-width:1.4rem; height:1.4rem; place-items:center; border-radius:.36rem; font-size:.67rem; font-weight:850; }
+.raffle-mobile-label,.raffle-roster-mobile { display:none; }
+@media (max-width: 769px) {
+  .raffle-desktop-label,.raffle-roster-desktop { display:none; }
+  .raffle-mobile-label,.raffle-roster-mobile { display:block; }
+  .raffle-roster-mobile { border-top:1px solid #51425e; padding-top:.65rem; margin-top:.35rem; }
+  .raffle-roster-mobile ul { max-height:8.2rem; }
+}

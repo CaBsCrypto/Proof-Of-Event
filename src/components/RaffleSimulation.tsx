@@ -8,6 +8,8 @@ const DEMO_NAMES = ['Amaya', 'Bruno', 'Catalina', 'Dante', 'Elena', 'Francisco',
 const COLORS = ['#fbd46b', '#7951e1', '#14766f', '#f19f79', '#304b9c', '#f8cc95', '#5641a0', '#166851'];
 const INKS = ['#271a03', '#fff', '#fff', '#30160e', '#fff', '#2a1604', '#fff', '#fff'];
 const number = (index: number) => String(index + 1).padStart(2, '0');
+const paletteAt = (i: number, size: number) =>
+  i === size - 1 && i % COLORS.length === 0 && i > 0 ? 6 : i % COLORS.length;
 type Person = ReturnType<typeof parseDemoNames>[number];
 type Phase = 'idle' | 'spinning' | 'reveal';
 function xy(degrees: number, radius: number) {
@@ -54,17 +56,28 @@ const Wheel = memo(function Wheel({ people, winner, settledAngle = 0, rotor }: {
           const visibleAngle = Math.round((angle + settledAngle) * 1000) / 1000 % 360;
           const flip = visibleAngle > 180;
           const selected = person.id === winner;
-          const palette = (i === people.length - 1 && i % COLORS.length === 0 && i > 0) ? 6 : i % COLORS.length;
+          const palette = paletteAt(i, people.length);
           const label = people.length > 16 ? number(i) : shorten(person.name, 10);
+          const shortMobile = people.length <= 10;
+          const mobileLabel = shortMobile ? shorten(person.name.split(' ')[0], people.length <= 8 ? 9 : 7) : number(i);
+          const mobileAngle = shortMobile ? -settledAngle : (angle - 90 + (flip ? 180 : 0));
+          const mobileLimit = people.length <= 8 ? 82 : 65;
           const mark = { fill: COLORS[palette], stroke: selected ? '#fff4c9' : '#181222', strokeWidth: selected ? 3.5 : 1.25 };
           return (
             <g key={person.id} data-sector={i} data-winner={selected || undefined}>
               {people.length === 1 ? <circle r="187" {...mark} /> : <path d={path} {...mark} />}
-              <text transform={`rotate(${angle - 90}) translate(${people.length > 16 ? 154 : 119} 0) rotate(${flip ? 180 : 0})`}
+              <text className="raffle-desktop-label" transform={`rotate(${angle - 90}) translate(${people.length > 16 ? 154 : 119} 0) rotate(${flip ? 180 : 0})`}
                 textAnchor="middle" dominantBaseline="central" fill={INKS[palette]}
                 fontSize={people.length > 16 ? 17 : 22} fontWeight={800}
                 textLength={people.length <= 16 && Array.from(label).length >= 9 ? 111 : undefined} lengthAdjust="spacingAndGlyphs">
                 {label}
+              </text>
+              <text className="raffle-mobile-label"
+                transform={`translate(${xy(angle, shortMobile ? 135 : 151)}) rotate(${mobileAngle})`}
+                textAnchor="middle" dominantBaseline="central" fill={INKS[palette]} fontSize={shortMobile ? 23 : 21} fontWeight={850}
+                textLength={shortMobile ? Math.min(mobileLimit, Array.from(mobileLabel).length * 13.8) : undefined}
+                lengthAdjust="spacingAndGlyphs">
+                {mobileLabel}
               </text>
             </g>
           );
@@ -84,6 +97,19 @@ const Wheel = memo(function Wheel({ people, winner, settledAngle = 0, rotor }: {
     </svg>
   );
 });
+
+function WheelRoster({ people, className }: { people: Person[]; className: string }) {
+  if (people.length === 0) return null;
+  return <div className={`raffle-roster ${className}`}>
+    <p><span>En la rueda</span><span>{people.length} {people.length === 1 ? 'participante' : 'participantes'}</span></p>
+    <ul aria-label="Lista de participantes en la rueda">
+      {people.map((person, i) => {
+        const palette = paletteAt(i, people.length);
+        return <li key={person.id}><b style={{ backgroundColor: COLORS[palette], color: INKS[palette] }}>{number(i)}</b>{person.name}</li>;
+      })}
+    </ul>
+  </div>;
+}
 
 export default function RaffleSimulation() {
   const [names, setNames] = useState(DEMO_NAMES);
@@ -217,6 +243,7 @@ export default function RaffleSimulation() {
             {drawing ? <button className="raffle-link" type="button" onClick={() => skip.current?.()}>Saltar animación</button>
               : <a className="raffle-link raffle-edit" href="#simulation-roster">Editar nombres y premios</a>}
           </div>
+          <WheelRoster people={wheelPeople} className="raffle-roster-mobile" />
         </section>
 
         <div className="raffle-side">
@@ -236,10 +263,7 @@ export default function RaffleSimulation() {
               {!roster.length && <option value="">Agrega participantes</option>}
               {roster.map((person, i) => <option key={person.id} value={i + 1}>{i + 1} {i === 0 ? 'premio' : 'premios'}</option>)}
             </select>
-            {!!wheelPeople.length && <div className="raffle-roster">
-              <p>{wheelPeople.length > 16 ? 'Número en la rueda' : 'En la rueda'}</p>
-              <ul aria-label="Lista de la rueda">{wheelPeople.map((person, i) => <li key={person.id}><b>{number(i)}</b>{person.name}</li>)}</ul>
-            </div>}
+            <WheelRoster people={wheelPeople} className="raffle-roster-desktop" />
           </section>
           {!!winners.length && <section className="raffle-panel raffle-results" aria-labelledby="simulation-results">
             <h2 id="simulation-results"><Gift size={18} aria-hidden="true" /> Ganadores de esta ronda</h2>
