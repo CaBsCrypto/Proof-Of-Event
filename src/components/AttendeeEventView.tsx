@@ -459,12 +459,13 @@ export function AttendeeEventView({
   return (
     <div className="min-h-screen bg-[#0B0E11] text-[#EAECEF] flex flex-col">
       {/* Compact 3-zone header */}
-      <header className="sticky top-0 z-30 h-14 bg-[#0B0E11]/95 backdrop-blur-md border-b border-[#2B3139]">
-        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-30 bg-[#0B0E11]/95 backdrop-blur-md border-b border-[#2B3139]">
+        <div className="event-shell min-h-14 flex items-center justify-between gap-2 sm:gap-4">
           <button
             type="button"
             onClick={onNavigateHome}
-            className="inline-flex items-center gap-2 font-display text-base font-bold tracking-tight text-[#EAECEF] hover:text-[#F0B90B] transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
+            aria-label="Volver a PoW Pass"
+            className="inline-flex items-center gap-1.5 font-display text-sm sm:gap-2 sm:text-base font-bold tracking-tight text-[#EAECEF] hover:text-[#F0B90B] transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
           >
             <ArrowLeft className="w-4 h-4 text-[#848E9C]" />
             <BrandMark className="w-5 h-5 shrink-0" />
@@ -475,15 +476,16 @@ export function AttendeeEventView({
             {event ? event.title : 'Cargando evento...'}
           </p>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             {isStaff && (
               <button
                 type="button"
                 onClick={onOpenAdmin}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#F0B90B] hover:underline whitespace-nowrap shrink-0 min-h-[44px]"
+                aria-label={isHost ? 'Abrir Panel Host' : 'Abrir Panel Admin'}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#F0B90B] hover:underline whitespace-nowrap shrink-0 min-h-[44px] min-w-[44px] justify-center"
               >
                 <ShieldCheck className="w-4 h-4" />
-                {isHost ? 'Panel Host' : 'Panel Admin'}
+                <span className="hidden min-[420px]:inline">{isHost ? 'Panel Host' : 'Panel Admin'}</span>
               </button>
             )}
             {user ? (
@@ -510,7 +512,7 @@ export function AttendeeEventView({
         </div>
       </header>
 
-      <main className="attendee-page flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-10">
+      <main className="attendee-page event-shell flex-1 py-3 sm:py-10">
         {eventLoading ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-5 h-80 rounded-2xl bg-[#181A20] border border-[#2B3139] animate-pulse" />
@@ -551,7 +553,7 @@ export function AttendeeEventView({
             </button>
           </div>
         ) : (
-          <div className="space-y-6 sm:space-y-8">
+          <div className="space-y-3 sm:space-y-8">
             <Hero
               variant="event"
               event={event}
@@ -566,10 +568,10 @@ export function AttendeeEventView({
               }}
             />
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-6 lg:gap-8 items-start">
 
-            {/* Right Column: Auth Gate, Offline Queue Card, Live Digital Pass, or Proof-of-Work Form */}
-            <section id="pow-workspace" aria-label="Mi entrega" tabIndex={-1} className="min-w-0 lg:col-span-7 space-y-5 scroll-mt-20">
+            {/* Main task: login, submission, or pass */}
+            <section id="pow-workspace" aria-label="Mi entrega" tabIndex={-1} className="min-w-0 lg:col-span-7 space-y-3 sm:space-y-5 scroll-mt-20">
               {!isOnline && (
                 <div
                   role="status"
@@ -589,8 +591,6 @@ export function AttendeeEventView({
                 </div>
               )}
 
-              {user && <AttendeeProfileCard compact onProfileChange={setOwnProfile} />}
-
               {!authReady || submissionLoading ? (
                 <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-8 flex items-center justify-center gap-3 text-sm text-[#848E9C]">
                   <Loader2 className="w-4 h-4 animate-spin text-[#F0B90B]" />
@@ -598,7 +598,7 @@ export function AttendeeEventView({
                 </div>
               ) : queuedOfflineItem && !editingOfflineDraft ? (
                 /* Local IndexedDB Queued Submission Card */
-                <div className="bg-[#181A20] border border-[#F59E0B]/45 rounded-2xl p-5 sm:p-7 space-y-5">
+                <div className="bg-[#181A20] border border-[#F59E0B]/45 rounded-2xl p-3.5 sm:p-7 space-y-4 sm:space-y-5">
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-[#2B3139]">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 text-xs text-[#F59E0B] font-medium">
@@ -823,7 +823,7 @@ export function AttendeeEventView({
                   onSubmit={handleSubmit}
                   onPaste={handlePasteScreenshot}
                   noValidate
-                  className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-4 sm:p-7 space-y-6"
+                  className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-3.5 sm:p-7 space-y-5 sm:space-y-6"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#2B3139]">
                     <div>
@@ -847,7 +847,7 @@ export function AttendeeEventView({
                           setIsEditing(false);
                           setEditingOfflineDraft(false);
                         }}
-                        className="text-xs text-[#848E9C] hover:text-[#EAECEF] transition-colors whitespace-nowrap"
+                        className="min-h-[44px] px-2 text-xs text-[#B7BDC6] hover:text-[#EAECEF] transition-colors whitespace-nowrap"
                       >
                         Cancelar edición
                       </button>
@@ -859,14 +859,14 @@ export function AttendeeEventView({
                       <p className="text-xs font-semibold text-[#FCA5A5]">
                         Ajustes solicitados por el equipo
                       </p>
-                      <p className="text-sm text-[#EAECEF]">{submission.adminNote}</p>
+                      <p className="text-sm text-[#EAECEF] [overflow-wrap:anywhere]">{submission.adminNote}</p>
                     </div>
                   )}
 
                   {/* Screenshot / Pantallazo Uploader */}
                   {(event.requireScreenshot || screenshotDataUrl) && (
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                         <label
                           htmlFor="pow-screenshot"
                           className="flex items-center gap-2 text-sm font-medium text-[#EAECEF]"
@@ -875,7 +875,7 @@ export function AttendeeEventView({
                           Pantallazo de tu GitHub / evidencia
                           {event.requireScreenshot && <span className="text-[#F0B90B]">*</span>}
                         </label>
-                        <span className="text-[11px] text-[#848E9C]">
+                        <span className="hidden sm:inline text-[11px] text-[#848E9C]">
                           También puedes pegar (Ctrl+V)
                         </span>
                       </div>
@@ -891,14 +891,14 @@ export function AttendeeEventView({
 
                       {screenshotDataUrl ? (
                         <div className="rounded-xl bg-[#0B0E11] border border-[#2B3139] overflow-hidden">
-                          <div className="p-3 flex items-center justify-center bg-[#0B0E11]">
+                          <div className="p-2 flex items-center justify-center bg-[#0B0E11] sm:p-3">
                             <img
                               src={screenshotDataUrl}
                               alt="Vista previa del pantallazo"
-                              className="max-h-56 rounded-lg object-contain"
+                              className="max-w-full max-h-56 rounded-lg object-contain"
                             />
                           </div>
-                          <div className="px-3.5 py-2.5 border-t border-[#2B3139] flex items-center justify-between gap-2 text-xs">
+                          <div className="px-2.5 sm:px-3.5 border-t border-[#2B3139] flex flex-wrap items-center justify-between gap-x-2 text-xs">
                             <span className="inline-flex items-center gap-1.5 text-[#0ECB81] font-medium">
                               <ImageIcon className="w-3.5 h-3.5" />
                               Captura optimizada lista
@@ -907,14 +907,14 @@ export function AttendeeEventView({
                               <button
                                 type="button"
                                 onClick={() => fileInputRef.current?.click()}
-                                className="text-[#F0B90B] hover:underline font-medium"
+                                className="min-h-[44px] px-1 text-[#F0B90B] hover:underline font-medium"
                               >
                                 Cambiar
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setScreenshotDataUrl('')}
-                                className="inline-flex items-center gap-1 text-[#FCA5A5] hover:underline"
+                                className="min-h-[44px] px-1 inline-flex items-center gap-1 text-[#FCA5A5] hover:underline"
                               >
                                 <X className="w-3.5 h-3.5" />
                                 Quitar
@@ -955,7 +955,7 @@ export function AttendeeEventView({
                   {/* GitHub Profile or Repo URL */}
                   {(event.requireGithub || !event.requireScreenshot || githubUrl) && (
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                         <label
                           htmlFor="pow-github"
                           className="flex items-center gap-2 text-sm font-medium text-[#EAECEF]"
@@ -974,7 +974,7 @@ export function AttendeeEventView({
                             onClick={() =>
                               setGithubUrl(`https://github.com/${ownProfile.githubUsername}`)
                             }
-                            className="text-xs font-mono text-[#F0B90B] hover:underline whitespace-nowrap"
+                            className="min-h-[44px] text-left text-xs font-mono text-[#F0B90B] hover:underline [overflow-wrap:anywhere]"
                           >
                             Usar @{ownProfile.githubUsername}
                           </button>
@@ -992,7 +992,7 @@ export function AttendeeEventView({
                             : 'https://github.com/tu-usuario'
                         }
                         maxLength={VALIDATION.GITHUB_URL_MAX}
-                        className="w-full px-3.5 py-3 min-h-[48px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-sm font-mono text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none transition-colors"
+                        className="w-full min-w-0 px-3.5 py-3 min-h-[48px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-sm font-mono text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none transition-colors"
                       />
                     </div>
                   )}
@@ -1016,7 +1016,7 @@ export function AttendeeEventView({
                         onChange={(e) => setDeployUrl(e.target.value)}
                         placeholder="https://tu-proyecto.vercel.app"
                         maxLength={VALIDATION.DEPLOY_URL_MAX}
-                        className="w-full px-3.5 py-3 min-h-[48px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-sm font-mono text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none transition-colors"
+                        className="w-full min-w-0 px-3.5 py-3 min-h-[48px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-sm font-mono text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none transition-colors"
                       />
                     </div>
                   )}
@@ -1211,13 +1211,16 @@ export function AttendeeEventView({
               )}
             </section>
             {/* Secondary: event and reward details */}
-            <aside className="min-w-0 lg:col-span-5 space-y-5">
+            <aside className="min-w-0 lg:col-span-5 space-y-3 sm:space-y-5">
+              {user && <AttendeeProfileCard compact onProfileChange={setOwnProfile} />}
               <div className="bg-[#181A20] border border-[#2B3139] border-t-2 border-t-[#F0B90B] rounded-2xl overflow-hidden">
-                <div className="relative h-44 sm:h-48 bg-[#1E2329] overflow-hidden">
+                <div className="relative h-28 sm:h-48 bg-[#1E2329] overflow-hidden">
                   {!imgFailed ? (
                     <img
                       src={MERCH_BANNER_IMAGE}
                       alt={`Merch del evento: ${event.merchName}`}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       onError={() => setImgFailed(true)}
                       className="w-full h-full object-cover"

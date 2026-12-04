@@ -29,3 +29,10 @@ test('closed events do not invite a new submission but let existing participants
   assert.doesNotMatch(firstVisit, /Entregar mi trabajo/);
   assert.match(returningVisit, /Ver mi entrega y pase/);
 });
+
+
+test('the event header puts instructions before the primary action', () => {
+  const html = renderToStaticMarkup(<Hero variant="event" event={event} hasSubmission={false} onStartSubmission={() => {}} />);
+  assert.match(html, /<ul[^>]*>.*<li[^>]*>Repositorio de GitHub<\/li>.*<\/ul>/);
+  assert.match(html, /Qué tienes que hacer.*Entregar mi trabajo/);
+});

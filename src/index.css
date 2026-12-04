@@ -78,3 +78,12 @@
     font-size: 1rem;
   }
 }
+
+/* Same responsive gutters for the app header, dashboard-entry and attendee content. */
+.event-shell {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-left: max(clamp(0.625rem, 3.2vw, 1.5rem), env(safe-area-inset-left, 0px));
+  padding-right: max(clamp(0.625rem, 3.2vw, 1.5rem), env(safe-area-inset-right, 0px));
+}

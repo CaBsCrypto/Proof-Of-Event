@@ -83,16 +83,28 @@ export function Hero(props: HeroProps) {
         aria-labelledby="event-title"
         className="rounded-2xl border border-[#2B3139] border-t-2 border-t-[#F0B90B] bg-[#181A20] overflow-hidden"
       >
-        <div className="bnb-hero-grid px-5 py-6 sm:px-8 sm:py-8 space-y-4">
+        <div className="bnb-hero-grid px-3.5 py-3.5 sm:px-8 sm:py-8 space-y-2.5 sm:space-y-4">
           <p className={`text-sm font-semibold ${isClosed ? 'text-[#FCA5A5]' : 'text-[#0ECB81]'}`}>
             {isClosed ? 'Envíos cerrados' : 'Envíos abiertos'}
           </p>
-          <h1 id="event-title" className="font-display text-[clamp(1.75rem,3.3vw,2.65rem)] font-bold tracking-tight text-[#EAECEF] leading-tight break-words">
+          <h1 id="event-title" className="font-display text-[clamp(1.4rem,5.5vw,2.65rem)] font-bold tracking-tight text-[#EAECEF] leading-tight break-words">
             {event.title}
           </h1>
-          <p className="text-sm sm:text-base text-[#B7BDC6]">
+          <p className="hidden sm:block text-sm sm:text-base text-[#B7BDC6]">
             Envía tu evidencia y revisa el estado de tu entrega. Si obtienes un premio, tu pase mostrará el QR para retirarlo en el stand.
           </p>
+          <div className="border-t border-[#2B3139] pt-2.5 sm:pt-4 space-y-1.5">
+            <h2 className="text-sm font-semibold text-[#EAECEF]">Qué tienes que hacer</h2>
+            {event.description && <p className="text-sm text-[#B7BDC6] whitespace-pre-line break-words">{event.description}</p>}
+            {evidence.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-[#B7BDC6]">Evidencia obligatoria</p>
+                <ul className="flex flex-wrap gap-1.5">
+                  {evidence.map((item) => <li key={item} className="rounded-md bg-[#1E2329] px-2 py-1 text-xs text-[#EAECEF]">{item}</li>)}
+                </ul>
+              </div>
+            )}
+          </div>
           {onStartSubmission && (!isClosed || hasSubmission) && (
             <button
               type="button"
@@ -103,11 +115,6 @@ export function Hero(props: HeroProps) {
               <ArrowDown className="w-4 h-4 shrink-0" aria-hidden="true" />
             </button>
           )}
-          <div className="border-t border-[#2B3139] pt-4 space-y-2">
-            <h2 className="text-sm font-semibold text-[#EAECEF]">Qué tienes que hacer</h2>
-            {event.description && <p className="text-sm text-[#B7BDC6] whitespace-pre-line break-words">{event.description}</p>}
-            {evidence.length > 0 && <p className="text-sm text-[#EAECEF]"><b>Evidencia obligatoria:</b> {evidence.join(' · ')}</p>}
-          </div>
         </div>
       </section>
     );
@@ -131,22 +138,22 @@ export function Hero(props: HeroProps) {
 
   return (
     <section aria-label="Presentación PoW Pass" className="space-y-6">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-10 items-stretch">
         {/* Left Narrative + Primary Action Column */}
-        <div className="lg:col-span-7 flex flex-col justify-between gap-8">
-          <div className="space-y-5">
+        <div className="min-w-0 lg:col-span-7 flex flex-col justify-between gap-4 lg:gap-8">
+          <div className="space-y-2 sm:space-y-5">
             <p className="inline-flex items-center gap-2 text-sm font-medium text-[#F0B90B]">
               <Timer className="w-4 h-4 shrink-0" />
               <span>Proof of Event · Evidencia y canje</span>
             </p>
 
-            <h1 className="font-display text-[clamp(2.25rem,4.3vw,3.5rem)] font-bold tracking-tight text-[#EAECEF] leading-[1.06]">
+            <h1 className="font-display text-[clamp(1.75rem,5.3vw,3.5rem)] font-bold tracking-tight text-[#EAECEF] leading-[1.06]">
               Completa el reto.{' '}
               <span className="text-[#F0B90B]">Demuestra lo que hiciste.</span>
             </h1>
 
-            <p className="text-base text-[#B7BDC6] leading-relaxed max-w-xl">
-              Escanea el QR de tu evento o ingresa su código. Envía tu evidencia, revisa la decisión del equipo y, si te asignan un premio, muestra tu pase en el stand.
+            <p className="text-sm sm:text-base text-[#B7BDC6] leading-relaxed max-w-xl">
+              Ingresa con el QR o código de tu evento. Envía tu evidencia y revisa el estado de tu entrega.
             </p>
           </div>
 
@@ -175,7 +182,9 @@ export function Hero(props: HeroProps) {
                 aria-label="Código o enlace del evento"
                 value={codeInput}
                 onChange={(e) => onCodeInputChange(e.target.value)}
-                placeholder="Ingresa el código o enlace del evento (ej. build-day-2026)"
+                placeholder="Código o enlace del evento"
+                autoCapitalize="none"
+                spellCheck={false}
                 className="min-w-0 flex-1 px-4 py-3 min-h-[48px] rounded-xl bg-[#181A20] border border-[#2B3139] text-base sm:text-sm font-mono text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none"
               />
               <button
@@ -196,7 +205,7 @@ export function Hero(props: HeroProps) {
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#848E9C]">
               {userEmail ? (
                 <span>
-                  Sesión activa como <span className="text-[#EAECEF]">{userEmail}</span>
+                  Sesión activa como <span className="text-[#EAECEF] [overflow-wrap:anywhere]">{userEmail}</span>
                   {userRoleLabel && (
                     <>
                       {' · '}
@@ -215,7 +224,7 @@ export function Hero(props: HeroProps) {
         </div>
 
         {/* Right Column: BNB Race Tiers + Merch Showcase */}
-        <div className="lg:col-span-5 rounded-2xl overflow-hidden border border-[#2B3139] border-t-2 border-t-[#F0B90B] bg-[#181A20] flex flex-col">
+        <div className="hidden lg:flex lg:col-span-5 rounded-2xl overflow-hidden border border-[#2B3139] border-t-2 border-t-[#F0B90B] bg-[#181A20] flex-col">
           <div className="relative h-48 sm:h-52 bg-[#1E2329] overflow-hidden shrink-0">
             {!imgFailed ? (
               <img

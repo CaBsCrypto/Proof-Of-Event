@@ -78,9 +78,9 @@ export function DigitalMerchPass({ submission, onEdit }: DigitalMerchPassProps) 
     <>
       <div className="bg-[#181A20] border border-[#2B3139] border-t-2 border-t-[#F0B90B] rounded-2xl overflow-hidden">
         {/* Pass Header */}
-        <div className="p-5 sm:p-6 border-b border-[#2B3139] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="p-3.5 sm:p-6 border-b border-[#2B3139] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
           <div className="space-y-1.5">
-            <div className="flex items-center gap-2 text-xs text-[#848E9C]">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#B7BDC6]">
               <span>
                 {isRaffleTicket ? 'Ticket de Lotería Interna' : 'Pase digital Proof of Work'}
               </span>
@@ -133,7 +133,7 @@ export function DigitalMerchPass({ submission, onEdit }: DigitalMerchPassProps) 
 
         {/* Organizer Note if Present */}
         {submission.adminNote && (
-          <div className="px-5 sm:px-6 py-4 bg-[#1E2329] border-b border-[#2B3139]">
+          <div className="px-3.5 sm:px-6 py-3 sm:py-4 bg-[#1E2329] border-b border-[#2B3139]">
             <p className="text-xs font-medium text-[#848E9C] mb-1">
               Nota del equipo organizador
             </p>
@@ -142,12 +142,12 @@ export function DigitalMerchPass({ submission, onEdit }: DigitalMerchPassProps) 
         )}
 
         {/* Main Credential Body */}
-        <div className="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+        <div className="p-3.5 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-3.5 sm:gap-6 items-center">
           <div
             className={
               showVerificationQr || isRaffleTicket
-                ? 'md:col-span-7 space-y-5'
-                : 'md:col-span-12 space-y-5'
+                ? 'min-w-0 md:col-span-7 space-y-3 sm:space-y-5'
+                : 'min-w-0 md:col-span-12 space-y-3 sm:space-y-5'
             }
           >
             {/* Attendee + Merch Identity */}
@@ -157,10 +157,10 @@ export function DigitalMerchPass({ submission, onEdit }: DigitalMerchPassProps) 
                   src={submission.userPhoto}
                   alt={submission.userName}
                   referrerPolicy="no-referrer"
-                  className="w-11 h-11 rounded-full object-cover border border-[#2B3139]"
+                  className="w-11 h-11 shrink-0 rounded-full object-cover border border-[#2B3139]"
                 />
               ) : (
-                <div className="w-11 h-11 rounded-full bg-[#1E2329] border border-[#2B3139] flex items-center justify-center font-display font-semibold text-sm text-[#F0B90B]">
+                <div className="w-11 h-11 shrink-0 rounded-full bg-[#1E2329] border border-[#2B3139] flex items-center justify-center font-display font-semibold text-sm text-[#F0B90B]">
                   {submission.userName.slice(0, 2).toUpperCase()}
                 </div>
               )}
@@ -173,12 +173,12 @@ export function DigitalMerchPass({ submission, onEdit }: DigitalMerchPassProps) 
             </div>
 
             {/* Code & Reward Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[#2B3139]">
+            <div className="grid grid-cols-1 min-[355px]:grid-cols-2 gap-3 sm:gap-4 pt-3 sm:pt-4 border-t border-[#2B3139]">
               <div>
                 <p className="text-xs text-[#848E9C] mb-1">
                   {isRaffleTicket ? 'Ticket de sorteo' : 'Código de verificación'}
                 </p>
-                <p className="font-mono text-2xl font-semibold tracking-wider text-[#EAECEF] tabular-nums">
+                <p className="font-mono text-xl sm:text-2xl [overflow-wrap:anywhere] font-semibold tracking-wider text-[#EAECEF] tabular-nums">
                   {submission.passCode}
                 </p>
               </div>
@@ -186,7 +186,7 @@ export function DigitalMerchPass({ submission, onEdit }: DigitalMerchPassProps) 
                 <p className="text-xs text-[#848E9C] mb-1">
                   {submission.awardedItem ? 'Premio asignado' : 'Merch / Preferencia'}
                 </p>
-                <p className="text-sm font-medium text-[#EAECEF] leading-snug">
+                <p className="text-sm font-medium text-[#EAECEF] leading-snug [overflow-wrap:anywhere]">
                   {rewardSummary}
                 </p>
                 <p className="text-xs text-[#848E9C] mt-0.5 truncate">{submission.eventTitle}</p>
@@ -251,7 +251,7 @@ export function DigitalMerchPass({ submission, onEdit }: DigitalMerchPassProps) 
 
           {/* Right Panel: Stand Verification QR OR Live Raffle Ticket */}
           {showVerificationQr && (
-            <div className="md:col-span-5 flex flex-col items-center justify-center p-5 rounded-xl bg-[#0B0E11] border border-[#2B3139] text-center space-y-3">
+            <div className="md:col-span-5 flex flex-col items-center justify-center p-3 sm:p-5 rounded-xl bg-[#0B0E11] border border-[#2B3139] text-center space-y-3">
               <QrCodeDisplay
                 value={qrPayload}
                 size={180}
@@ -269,7 +269,7 @@ export function DigitalMerchPass({ submission, onEdit }: DigitalMerchPassProps) 
           )}
 
           {isRaffleTicket && (
-            <div className="md:col-span-5 flex flex-col items-center justify-center p-6 rounded-xl bg-[#0B0E11] border border-[#F0B90B]/40 text-center space-y-3">
+            <div className="md:col-span-5 flex flex-col items-center justify-center p-3 sm:p-6 rounded-xl bg-[#0B0E11] border border-[#F0B90B]/40 text-center space-y-3">
               <div className="w-12 h-12 rounded-xl bg-[#F0B90B]/15 border border-[#F0B90B]/40 flex items-center justify-center">
                 <Dices className="w-6 h-6 text-[#F0B90B]" />
               </div>
@@ -291,7 +291,7 @@ export function DigitalMerchPass({ submission, onEdit }: DigitalMerchPassProps) 
 
         {/* Automatic Certificate Unlock Hint before Approval */}
         {canEdit && (
-          <div className="px-5 sm:px-6 py-3.5 bg-[#12151A] border-t border-[#2B3139] flex items-center gap-2.5 text-xs text-[#848E9C]">
+          <div className="px-3.5 sm:px-6 py-3.5 bg-[#12151A] border-t border-[#2B3139] flex items-center gap-2.5 text-xs text-[#848E9C]">
             <Award className="w-4 h-4 text-[#5E6673] shrink-0" />
             <span>
               Tu certificado oficial de participación en PDF e imagen se generará automáticamente en
