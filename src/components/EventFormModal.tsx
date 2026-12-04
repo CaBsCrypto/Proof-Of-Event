@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { AlertCircle, Camera, Dices, Github, Globe, Loader2, Shirt, ShoppingBag, X, Zap } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AlertCircle, ArrowLeft, ArrowRight, Camera, Check, ClipboardList, Dices, Gift, Github, Globe, Loader2, MapPin, Shirt, ShoppingBag, X, Zap } from 'lucide-react';
 import {
   createEvent,
   updateEvent,
@@ -8,6 +8,7 @@ import {
 import { formatQuotaOrPermissionError, slugifyEventTitle } from '@/src/lib/utils';
 import type { EventItem, EventStatus } from '@/src/types';
 import { VALIDATION } from '@/src/types';
+import './event-editor.css';
 
 interface EventFormModalProps {
   existingEvent: EventItem | null;
@@ -60,18 +61,54 @@ export function EventFormModal({
 
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [step, setStep] = useState(0);
+  const panel = useRef<HTMLDivElement>(null);
+  const stepTitle = useRef<HTMLHeadingElement>(null);
+  const currentError = useRef<HTMLDivElement>(null);
+  const steps = ['Evento', 'Entregable', 'Premios'];
+  const evidence = [
+    { label: 'Pantallazo', hint: 'Una captura del trabajo terminado', enabled: requireScreenshot, change: setRequireScreenshot, Icon: Camera },
+    { label: 'GitHub', hint: 'Un perfil o repositorio', enabled: requireGithub, change: setRequireGithub, Icon: Github },
+    { label: 'Demo en línea', hint: 'Un enlace al proyecto funcionando', enabled: requireDeploy, change: setRequireDeploy, Icon: Globe },
+  ];
+  const activeEvidence = evidence.filter((item) => item.enabled).map((item) => item.label);
 
   const parsedShirts = Math.max(0, Number.parseInt(shirtStock || '0', 10) || 0);
   const parsedBags = Math.max(0, Number.parseInt(bagStock || '0', 10) || 0);
   const computedTotalStock = parsedShirts + parsedBags;
 
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+    const previous = document.activeElement;
+    const frame = requestAnimationFrame(() => stepTitle.current?.focus());
+    return () => {
+      cancelAnimationFrame(frame);
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, []);
+
+  const goTo = (next: number, message: string | null = null) => {
+    setStep(next);
+    setError(message);
+    requestAnimationFrame(() => (message ? currentError.current : stepTitle.current)?.focus());
+  };
+
+  const problemAt = (index: number) => {
+    if (index === 0) {
+      if (title.trim().length < VALIDATION.EVENT_TITLE_MIN) return 'Escribe un nombre de al menos 3 caracteres.';
+      if (slug.length < VALIDATION.SLUG_MIN || !VALIDATION.SLUG_PATTERN.test(slug)) return 'Revisa el enlace del evento: usa minúsculas, números y guiones.';
+    }
+    if (index === 1) {
+      if (description.trim().length < VALIDATION.EVENT_DESC_MIN) return 'Escribe una consigna de al menos 10 caracteres.';
+      if (!activeEvidence.length) return 'Marca al menos una evidencia que deban subir.';
+    }
+    if (index === 2) {
+      if (merchName.trim().length < VALIDATION.MERCH_NAME_MIN) return 'Escribe un nombre para los premios.';
+      const validCount = (value: string, max: number) => !value.trim() || (/^\d+$/.test(value.trim()) && Number(value) <= max);
+      if (!validCount(shirtStock, VALIDATION.ITEM_STOCK_MAX) || !validCount(bagStock, VALIDATION.ITEM_STOCK_MAX)) return 'Revisa que las cantidades de poleras y bolsas sean números enteros dentro del límite.';
+      if (!validCount(speedWinnersCount, VALIDATION.SPEED_WINNERS_MAX)) return 'Revisa la cantidad de premios por rapidez.';
+    }
+    return null;
+  };
 
   const handleTitleChange = (val: string) => {
     setTitle(val);
@@ -82,6 +119,16 @@ export function EventFormModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+    if (step < 2) {
+      const issue = problemAt(step);
+      goTo(issue ? step : step + 1, issue);
+      return;
+    }
+    for (let index = 0; index <= 2; index += 1) {
+      const issue = problemAt(index);
+      if (issue) { goTo(index, issue); return; }
+    }
     const cleanSlug = (isEditing ? existingEvent!.slug : slug).trim().toLowerCase();
     const parsedSpeed = Math.max(0, Number.parseInt(speedWinnersCount || '0', 10) || 0);
 
@@ -148,370 +195,124 @@ export function EventFormModal({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={isEditing ? 'Editar evento' : 'Crear nuevo evento'}
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
-    >
-      <div className="w-full max-w-2xl bg-[#181A20] border border-[#2B3139] rounded-2xl overflow-hidden my-auto">
-        <div className="px-6 py-4 border-b border-[#2B3139] flex items-center justify-between gap-4">
-          <h2 className="font-display text-lg font-bold text-[#EAECEF]">
-            {isEditing ? 'Editar configuración del evento' : 'Crear nuevo evento y enlace QR'}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar"
-            className="p-2 rounded-lg text-[#848E9C] hover:text-[#EAECEF] hover:bg-[#1E2329] transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} noValidate className="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5 sm:col-span-2">
-              <label htmlFor="evt-title" className="block text-sm font-medium text-[#EAECEF]">
-                Nombre del evento <span className="text-[#F0B90B]">*</span>
-              </label>
-              <input
-                id="evt-title"
-                type="text"
-                required
-                value={title}
-                onChange={(e) => handleTitleChange(e.target.value)}
-                placeholder="Ej. Build Day · Desafío GitHub Proof of Work"
-                maxLength={VALIDATION.EVENT_TITLE_MAX}
-                className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-sm text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5 sm:col-span-2">
-              <label htmlFor="evt-slug" className="block text-sm font-medium text-[#EAECEF]">
-                Identificador del enlace (slug) <span className="text-[#F0B90B]">*</span>
-              </label>
-              <div className="flex items-center rounded-xl bg-[#0B0E11] border border-[#2B3139] focus-within:border-[#F0B90B] overflow-hidden">
-                <span className="px-3 text-xs font-mono text-[#5E6673] border-r border-[#2B3139] py-3 shrink-0">
-                  /?event=
-                </span>
-                <input
-                  id="evt-slug"
-                  type="text"
-                  required
-                  disabled={isEditing}
-                  value={slug}
-                  onChange={(e) => {
+    <div className="evt-scrim">
+      <div role="dialog" aria-modal="true" aria-labelledby="evt-editor-title" ref={panel} className="evt-editor"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && !saving) { event.stopPropagation(); onClose(); }
+          if (event.key !== 'Tab') return;
+          const controls = Array.from(panel.current?.querySelectorAll<HTMLElement>(
+            'button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),summary,a[href]'
+          ) ?? []).filter((control) => control.getClientRects().length > 0);
+          if (!controls.length) return;
+          const first = controls[0], last = controls[controls.length - 1];
+          if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+          else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+        }}>
+        <header className="evt-header">
+          <div><p>PROOF OF EVENT / ORGANIZACIÓN</p><h2 id="evt-editor-title">{isEditing ? 'Editar evento' : 'Nuevo evento'}</h2></div>
+          <button className="evt-quiet" type="button" disabled={saving} onClick={onClose} aria-label="Cerrar"><X size={20} aria-hidden="true" /></button>
+        </header>
+        <nav className="evt-steps" aria-label="Secciones de configuración">
+          {steps.map((label, index) => <button key={label} type="button" aria-current={step === index ? 'step' : undefined}
+            disabled={saving} onClick={() => goTo(index)}><span>{index + 1}</span><b>{label}</b></button>)}
+        </nav>
+        <form noValidate onSubmit={handleSubmit} className="evt-form">
+          <div className="evt-body">
+            <div className="evt-content">
+              <section hidden={step !== 0} aria-label="Datos del evento">
+                <h3 ref={step === 0 ? stepTitle : undefined} tabIndex={-1}>Datos del evento</h3>
+                <p className="evt-help">Así lo encontrarán las personas que abran su QR.</p>
+                <label htmlFor="evt-title">Nombre del evento <span aria-hidden="true">*</span></label>
+                <input id="evt-title" required value={title} onChange={(e) => handleTitleChange(e.target.value)}
+                  placeholder="Ej. Taller BNB · Crea tu agente" maxLength={VALIDATION.EVENT_TITLE_MAX} />
+                <div className="evt-two">
+                  <div><label htmlFor="evt-date">Fecha y horario</label><input id="evt-date" value={eventDate} onChange={(e) => setEventDate(e.target.value)}
+                    placeholder="Ej. 4 dic · 14:30" maxLength={VALIDATION.EVENT_DATE_MAX} /></div>
+                  <div><label htmlFor="evt-loc">Lugar o sala</label><input id="evt-loc" value={location} onChange={(e) => setLocation(e.target.value)}
+                    placeholder="Ej. OpenBeauchef · B112" maxLength={VALIDATION.LOCATION_MAX} /></div>
+                </div>
+                <details className="evt-advanced" open={Boolean(error && error.includes('enlace')) || undefined}>
+                  <summary>Enlace del evento</summary>
+                  <label htmlFor="evt-slug">Identificador del enlace</label>
+                  <input id="evt-slug" required disabled={isEditing} value={slug} onChange={(e) => {
                     setSlugTouched(true);
                     setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''));
-                  }}
-                  placeholder="build-day-2026"
-                  maxLength={VALIDATION.SLUG_MAX}
-                  className="w-full px-3 py-2.5 min-h-[44px] bg-transparent text-sm font-mono text-[#EAECEF] placeholder:text-[#5E6673] focus:outline-none disabled:opacity-60"
-                />
-              </div>
-              {isEditing && (
-                <p className="text-xs text-[#5E6673]">
-                  El slug no cambia después de crear el evento para no romper códigos QR ya compartidos.
-                </p>
-              )}
-            </div>
+                  }} placeholder="taller-bnb" maxLength={VALIDATION.SLUG_MAX} />
+                  <p className="evt-help">{isEditing ? 'Se mantiene para no romper los QR existentes.' : 'Se genera con el nombre. Puedes cambiarlo antes de crear el evento.'}</p>
+                </details>
+              </section>
 
-            <div className="space-y-1.5 sm:col-span-2">
-              <label htmlFor="evt-desc" className="block text-sm font-medium text-[#EAECEF]">
-                Consigna de la tarea (Proof of Work) <span className="text-[#F0B90B]">*</span>
-              </label>
-              <textarea
-                id="evt-desc"
-                required
-                rows={3}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Ej. Sube un pantallazo de tu perfil o repositorio de GitHub y pega tu enlace para validar tu Proof of Work."
-                maxLength={VALIDATION.EVENT_DESC_MAX}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0E11] border border-[#2B3139] text-sm text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none resize-y"
-              />
-            </div>
+              <section hidden={step !== 1} aria-label="Entregable">
+                <h3 ref={step === 1 ? stepTitle : undefined} tabIndex={-1}>¿Qué tienen que entregar?</h3>
+                <p className="evt-help">Escribe la consigna tal como debe aparecer en el celular.</p>
+                <label htmlFor="evt-desc">Instrucciones del reto <span aria-hidden="true">*</span></label>
+                <textarea id="evt-desc" rows={4} required value={description} onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Ej. Abre la tarjeta A2A de tu agente y sube una captura donde se vea su nombre."
+                  maxLength={VALIDATION.EVENT_DESC_MAX} />
+                <fieldset className="evt-evidence">
+                  <legend>Evidencia requerida</legend>
+                  <p className="evt-help">Activa solo lo que revisará el staff.</p>
+                  {evidence.map(({ label, hint, enabled, change, Icon }) =>
+                    <label className="evt-evidence-option" key={label}>
+                      <input type="checkbox" checked={enabled} onChange={(e) => change(e.target.checked)} />
+                      <Icon size={18} aria-hidden="true" /><span><b>{label}</b><small>{hint}</small></span>
+                    </label>)}
+                </fieldset>
+                <details className="evt-advanced">
+                  <summary>Pregunta de feedback</summary>
+                  <label htmlFor="evt-feedback">¿Qué quieres preguntar al cierre?</label>
+                  <input id="evt-feedback" value={feedbackPrompt} onChange={(e) => setFeedbackPrompt(e.target.value)} maxLength={VALIDATION.FEEDBACK_PROMPT_MAX} />
+                </details>
+              </section>
 
-            {/* Required Evidence Configuration */}
-            <div className="sm:col-span-2 p-4 rounded-xl bg-[#0B0E11] border border-[#2B3139] space-y-3">
-              <div>
-                <p className="text-sm font-medium text-[#EAECEF]">
-                  Evidencia que debe subir cada asistente
-                </p>
-                <p className="text-xs text-[#848E9C] mt-0.5">
-                  Activa solo los campos necesarios para la tarea de este evento.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setRequireScreenshot((v) => !v)}
-                  className={`p-3 rounded-xl border text-left transition-colors space-y-1 ${
-                    requireScreenshot
-                      ? 'bg-[#F0B90B]/10 border-[#F0B90B] text-[#EAECEF]'
-                      : 'bg-[#181A20] border-[#2B3139] text-[#848E9C] hover:border-[#474D57]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <Camera className={`w-4 h-4 ${requireScreenshot ? 'text-[#F0B90B]' : 'text-[#5E6673]'}`} />
-                    <span className={`font-mono text-[11px] ${requireScreenshot ? 'text-[#F0B90B]' : 'text-[#5E6673]'}`}>
-                      {requireScreenshot ? 'Requerido' : 'Opcional'}
-                    </span>
-                  </div>
-                  <p className="text-xs font-semibold">Pantallazo / captura</p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setRequireGithub((v) => !v)}
-                  className={`p-3 rounded-xl border text-left transition-colors space-y-1 ${
-                    requireGithub
-                      ? 'bg-[#F0B90B]/10 border-[#F0B90B] text-[#EAECEF]'
-                      : 'bg-[#181A20] border-[#2B3139] text-[#848E9C] hover:border-[#474D57]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <Github className={`w-4 h-4 ${requireGithub ? 'text-[#F0B90B]' : 'text-[#5E6673]'}`} />
-                    <span className={`font-mono text-[11px] ${requireGithub ? 'text-[#F0B90B]' : 'text-[#5E6673]'}`}>
-                      {requireGithub ? 'Requerido' : 'Opcional'}
-                    </span>
-                  </div>
-                  <p className="text-xs font-semibold">Enlace de GitHub</p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setRequireDeploy((v) => !v)}
-                  className={`p-3 rounded-xl border text-left transition-colors space-y-1 ${
-                    requireDeploy
-                      ? 'bg-[#F0B90B]/10 border-[#F0B90B] text-[#EAECEF]'
-                      : 'bg-[#181A20] border-[#2B3139] text-[#848E9C] hover:border-[#474D57]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <Globe className={`w-4 h-4 ${requireDeploy ? 'text-[#F0B90B]' : 'text-[#5E6673]'}`} />
-                    <span className={`font-mono text-[11px] ${requireDeploy ? 'text-[#F0B90B]' : 'text-[#5E6673]'}`}>
-                      {requireDeploy ? 'Requerido' : 'Oculto'}
-                    </span>
-                  </div>
-                  <p className="text-xs font-semibold">Enlace de Deploy</p>
-                </button>
-              </div>
-            </div>
-
-            {/* Merch Inventory + Speed & Raffle Mechanics */}
-            <div className="sm:col-span-2 p-4 rounded-xl bg-[#0B0E11] border border-[#2B3139] space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-sm font-medium text-[#EAECEF]">
-                    Inventario de merch y dinámica (Velocidad + Lotería)
-                  </p>
-                  <p className="text-xs text-[#848E9C] mt-0.5">
-                    Define tus poleras y bolsas disponibles para controlar el stock real.
-                  </p>
+              <section hidden={step !== 2} aria-label="Premios y publicación">
+                <h3 ref={step === 2 ? stepTitle : undefined} tabIndex={-1}>Premios y publicación</h3>
+                <p className="evt-help">Revisa el stock real antes de compartir el QR.</p>
+                <label htmlFor="evt-merch">Nombre visible de los premios <span aria-hidden="true">*</span></label>
+                <input id="evt-merch" required value={merchName} onChange={(e) => setMerchName(e.target.value)} maxLength={VALIDATION.MERCH_NAME_MAX} />
+                <div className="evt-two">
+                  <div><label htmlFor="evt-shirts"><Shirt size={16} aria-hidden="true" /> Poleras</label>
+                    <input id="evt-shirts" type="number" inputMode="numeric" min={0} max={VALIDATION.ITEM_STOCK_MAX} value={shirtStock} onChange={(e) => setShirtStock(e.target.value)} /></div>
+                  <div><label htmlFor="evt-bags"><ShoppingBag size={16} aria-hidden="true" /> Bolsas</label>
+                    <input id="evt-bags" type="number" inputMode="numeric" min={0} max={VALIDATION.ITEM_STOCK_MAX} value={bagStock} onChange={(e) => setBagStock(e.target.value)} /></div>
                 </div>
-                <span className="font-mono text-xs text-[#F0B90B] tabular-nums shrink-0">
-                  Total: {computedTotalStock} uds
-                </span>
-              </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="evt-merch" className="block text-xs font-medium text-[#B7BDC6]">
-                  Nombre visible de la merch <span className="text-[#F0B90B]">*</span>
+                <p className="evt-stock"><Gift size={17} aria-hidden="true" /> Inventario total: <strong>{computedTotalStock} unidades</strong></p>
+                <label className="evt-evidence-option">
+                  <input type="checkbox" checked={raffleEnabled} onChange={(e) => setRaffleEnabled(e.target.checked)} />
+                  <Dices size={18} aria-hidden="true" /><span><b>Activar sorteo</b><small>Entre entregas aprobadas, con el stock restante.</small></span>
                 </label>
-                <input
-                  id="evt-merch"
-                  type="text"
-                  required
-                  value={merchName}
-                  onChange={(e) => setMerchName(e.target.value)}
-                  placeholder="Ej. Polera o Bolsa edición oficial"
-                  maxLength={VALIDATION.MERCH_NAME_MAX}
-                  className="w-full px-3.5 py-2.5 min-h-[42px] rounded-xl bg-[#181A20] border border-[#2B3139] text-sm text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1.5">
-                  <label htmlFor="evt-shirts" className="flex items-center gap-1.5 text-xs font-medium text-[#B7BDC6]">
-                    <Shirt className="w-3.5 h-3.5 text-[#F0B90B]" />
-                    Poleras (stock)
-                  </label>
-                  <input
-                    id="evt-shirts"
-                    type="number"
-                    min={0}
-                    max={VALIDATION.ITEM_STOCK_MAX}
-                    value={shirtStock}
-                    onChange={(e) => setShirtStock(e.target.value)}
-                    className="w-full px-3.5 py-2.5 min-h-[42px] rounded-xl bg-[#181A20] border border-[#2B3139] text-sm font-mono tabular-nums text-[#EAECEF] focus:border-[#F0B90B] focus:outline-none"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label htmlFor="evt-bags" className="flex items-center gap-1.5 text-xs font-medium text-[#B7BDC6]">
-                    <ShoppingBag className="w-3.5 h-3.5 text-[#F0B90B]" />
-                    Bolsas (stock)
-                  </label>
-                  <input
-                    id="evt-bags"
-                    type="number"
-                    min={0}
-                    max={VALIDATION.ITEM_STOCK_MAX}
-                    value={bagStock}
-                    onChange={(e) => setBagStock(e.target.value)}
-                    className="w-full px-3.5 py-2.5 min-h-[42px] rounded-xl bg-[#181A20] border border-[#2B3139] text-sm font-mono tabular-nums text-[#EAECEF] focus:border-[#F0B90B] focus:outline-none"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label htmlFor="evt-speed" className="flex items-center gap-1.5 text-xs font-medium text-[#B7BDC6]">
-                    <Zap className="w-3.5 h-3.5 text-[#F0B90B]" />
-                    Premio velocidad
-                  </label>
-                  <input
-                    id="evt-speed"
-                    type="number"
-                    min={0}
-                    max={VALIDATION.SPEED_WINNERS_MAX}
-                    value={speedWinnersCount}
-                    onChange={(e) => setSpeedWinnersCount(e.target.value)}
-                    className="w-full px-3.5 py-2.5 min-h-[42px] rounded-xl bg-[#181A20] border border-[#2B3139] text-sm font-mono tabular-nums text-[#EAECEF] focus:border-[#F0B90B] focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setRaffleEnabled((v) => !v)}
-                className={`w-full p-3.5 rounded-xl border text-left flex items-center justify-between gap-3 transition-colors ${
-                  raffleEnabled
-                    ? 'bg-[#F0B90B]/10 border-[#F0B90B]/60'
-                    : 'bg-[#181A20] border-[#2B3139]'
-                }`}
-              >
-                <div className="flex items-start gap-2.5 min-w-0">
-                  <Dices className={`w-4 h-4 shrink-0 mt-0.5 ${raffleEnabled ? 'text-[#F0B90B]' : 'text-[#5E6673]'}`} />
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#EAECEF]">
-                      Lotería Interna para el resto de entregas aprobadas
-                    </p>
-                    <p className="text-[11px] text-[#848E9C] mt-0.5 leading-relaxed">
-                      El más rápido elige premio directo; todos los demás aprobados entran al sorteo
-                      interno por el stock restante.
-                    </p>
-                  </div>
-                </div>
-                <span
-                  className={`font-mono text-xs font-semibold shrink-0 ${
-                    raffleEnabled ? 'text-[#F0B90B]' : 'text-[#5E6673]'
-                  }`}
-                >
-                  {raffleEnabled ? 'Activa' : 'Off'}
-                </span>
-              </button>
+                <details className="evt-advanced" open={Boolean(error && error.includes('rapidez')) || undefined}>
+                  <summary><Zap size={16} aria-hidden="true" /> Premios por rapidez</summary>
+                  <label htmlFor="evt-speed">Cantidad de premios directos</label>
+                  <input id="evt-speed" type="number" min={0} max={VALIDATION.SPEED_WINNERS_MAX} value={speedWinnersCount} onChange={(e) => setSpeedWinnersCount(e.target.value)} />
+                </details>
+                <label htmlFor="evt-status">Recepción de entregas</label>
+                <select id="evt-status" value={status} onChange={(e) => setStatus(e.target.value as EventStatus)}>
+                  <option value="active">Activo · acepta entregas</option>
+                  <option value="closed">Cerrado · no acepta entregas</option>
+                </select>
+              </section>
+              {error && <div className="evt-error" role="alert" tabIndex={-1} ref={currentError}><AlertCircle size={18} aria-hidden="true" /> {error}</div>}
             </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="evt-date" className="block text-sm font-medium text-[#EAECEF]">
-                Fecha y horario
-              </label>
-              <input
-                id="evt-date"
-                type="text"
-                value={eventDate}
-                onChange={(e) => setEventDate(e.target.value)}
-                placeholder="Ej. 29 Nov 2026 · 18:00"
-                maxLength={VALIDATION.EVENT_DATE_MAX}
-                className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-sm text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="evt-loc" className="block text-sm font-medium text-[#EAECEF]">
-                Sede o ubicación
-              </label>
-              <input
-                id="evt-loc"
-                type="text"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder="Ej. Auditorio Principal · Presencial"
-                maxLength={VALIDATION.LOCATION_MAX}
-                className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-sm text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5 sm:col-span-2">
-              <label htmlFor="evt-feedback" className="block text-sm font-medium text-[#EAECEF]">
-                Pregunta de feedback de la jornada
-              </label>
-              <input
-                id="evt-feedback"
-                type="text"
-                value={feedbackPrompt}
-                onChange={(e) => setFeedbackPrompt(e.target.value)}
-                maxLength={VALIDATION.FEEDBACK_PROMPT_MAX}
-                className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-sm text-[#EAECEF] focus:border-[#F0B90B] focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5 sm:col-span-2">
-              <span className="block text-sm font-medium text-[#EAECEF]">
-                Estado de recepción
-              </span>
-              <div className="inline-flex p-1 rounded-xl bg-[#0B0E11] border border-[#2B3139]">
-                <button
-                  type="button"
-                  onClick={() => setStatus('active')}
-                  className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-                    status === 'active'
-                      ? 'bg-[#1E2329] text-[#F0B90B]'
-                      : 'text-[#848E9C] hover:text-[#EAECEF]'
-                  }`}
-                >
-                  Activo (acepta envíos)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStatus('closed')}
-                  className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-                    status === 'closed'
-                      ? 'bg-[#1E2329] text-[#F6465D]'
-                      : 'text-[#848E9C] hover:text-[#EAECEF]'
-                  }`}
-                >
-                  Cerrado
-                </button>
-              </div>
-            </div>
+            <aside className="evt-preview" aria-label="Vista previa de la información">
+              <p>VISTA PREVIA</p>
+              <h4>{title.trim() || 'Tu evento'}</h4>
+              {(eventDate || location) && <div className="evt-meta"><MapPin size={16} aria-hidden="true" /><span>{[eventDate, location].filter(Boolean).join(' · ')}</span></div>}
+              <p className="evt-preview-description">{description.trim() || 'La consigna aparecerá aquí.'}</p>
+              <div className="evt-preview-evidence"><ClipboardList size={16} aria-hidden="true" /> <span>{activeEvidence.join(' · ') || 'Sin evidencia seleccionada'}</span></div>
+              <div className="evt-preview-link">{slug ? `/?event=${slug}` : 'El enlace se genera con el nombre.'}</div>
+            </aside>
           </div>
-
-          {error && (
-            <div className="p-3.5 rounded-xl bg-[#F6465D]/10 border border-[#F6465D]/30 flex items-start gap-2.5 text-sm text-[#FCA5A5]">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <div className="pt-3 border-t border-[#2B3139] flex items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2.5 min-h-[44px] rounded-xl border border-[#2B3139] text-sm font-medium text-[#848E9C] hover:text-[#EAECEF] transition-colors"
-            >
-              Cancelar
+          <footer className="evt-actions">
+            <button className="evt-quiet" type="button" disabled={saving} onClick={() => step > 0 ? goTo(step - 1) : onClose()}>
+              {step > 0 && <ArrowLeft size={17} aria-hidden="true" />}{step > 0 ? 'Atrás' : 'Cancelar'}
             </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl bg-[#F0B90B] text-[#0B0E11] text-sm font-semibold hover:bg-[#FCD535] transition-colors disabled:opacity-60"
-            >
-              {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-              {isEditing ? 'Guardar cambios' : 'Crear evento y generar QR'}
+            <button className="evt-primary" type="submit" disabled={saving}>
+              {saving ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : step === 2 ? <Check size={18} aria-hidden="true" /> : null}
+              {step < 2 ? 'Continuar' : isEditing ? 'Guardar cambios' : 'Crear evento y generar QR'}
+              {step < 2 && <ArrowRight size={17} aria-hidden="true" />}
             </button>
-          </div>
+          </footer>
         </form>
       </div>
     </div>
