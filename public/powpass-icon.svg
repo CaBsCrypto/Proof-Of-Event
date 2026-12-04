@@ -1,7 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192" fill="none">
-  <rect width="192" height="192" rx="40" fill="#090B0E"/>
-  <rect x="10" y="10" width="172" height="172" rx="32" fill="#11151B" stroke="#242B35" stroke-width="4"/>
-  <rect x="28" y="28" width="136" height="6" rx="3" fill="#A3E635"/>
-  <circle cx="96" cy="100" r="40" fill="#A3E635" fill-opacity="0.14" stroke="#A3E635" stroke-width="6"/>
-  <path d="M78 100L91 113L116 86" stroke="#A3E635" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect width="192" height="192" rx="40" fill="#0B0E11"/>
+  <rect x="10" y="10" width="172" height="172" rx="32" fill="#181A20" stroke="#2B3139" stroke-width="4"/>
+  <rect x="28" y="24" width="136" height="5" rx="2.5" fill="#F0B90B"/>
+  <path d="M96 48L122 74L111 85L96 70L81 85L70 74L96 48Z" fill="#F0B90B"/>
+  <path d="M96 150L70 124L81 113L96 128L111 113L122 124L96 150Z" fill="#F0B90B"/>
+  <path d="M45 99L71 73L82 84L67 99L82 114L71 125L45 99Z" fill="#F0B90B"/>
+  <path d="M147 99L121 125L110 114L125 99L110 84L121 73L147 99Z" fill="#F0B90B"/>
+  <rect x="96" y="81" width="25.46" height="25.46" transform="rotate(45 96 81)" fill="#F0B90B"/>
 </svg>

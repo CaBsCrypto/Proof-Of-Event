@@ -4,14 +4,17 @@ import {
   BarChart3,
   Bell,
   BellRing,
+  Camera,
   CheckCircle2,
   Clock,
   Copy,
+  Dices,
   ExternalLink,
   FileSpreadsheet,
   Gift,
   Github,
   Globe,
+  Image as ImageIcon,
   Inbox,
   Loader2,
   LogOut,
@@ -24,16 +27,21 @@ import {
   Search,
   Star,
   Trash2,
+  Trophy,
   UserPlus,
   Users,
   X,
+  Zap,
 } from 'lucide-react';
 import { AdminPushModal } from '@/src/components/AdminPushModal';
 import { AnalyticsPanel } from '@/src/components/AnalyticsPanel';
+import { BrandMark } from '@/src/components/BrandMark';
 import { EventFormModal } from '@/src/components/EventFormModal';
+import { MerchRafflePanel } from '@/src/components/MerchRafflePanel';
 import { OverviewStatsSection } from '@/src/components/OverviewStatsSection';
 import { QRCodeGenerator } from '@/src/components/QRCodeGenerator';
 import { QrProjectionModal } from '@/src/components/QrProjectionModal';
+import { StandQrScannerModal } from '@/src/components/StandQrScannerModal';
 import { SubmissionInspectorDrawer } from '@/src/components/SubmissionInspectorDrawer';
 import { useToast } from '@/src/components/Toast';
 import { useAuth } from '@/src/context/AuthContext';
@@ -52,6 +60,7 @@ import {
 } from '@/src/lib/adminPushNotifications';
 import {
   addAdminMember,
+  computeEventInventory,
   confirmMerchDelivery,
   deleteEvent,
   removeAdminMember,
@@ -62,6 +71,7 @@ import {
   subscribeAllSubmissions,
   syncRankingsFromSubmissions,
   toggleEventStatus,
+  updateAdminMemberRole,
 } from '@/src/lib/firestoreService';
 import {
   buildEventShareUrl,
@@ -75,12 +85,20 @@ import type {
   AdminMember,
   AttendeeProfile,
   EventItem,
+  StaffRole,
   Submission,
   SubmissionStatus,
 } from '@/src/types';
-import { BOOTSTRAP_ADMIN_EMAIL, STATUS_META } from '@/src/types';
+import {
+  AWARD_TIER_META,
+  BOOTSTRAP_ADMIN_EMAIL,
+  formatAssignedReward,
+  isSubmissionStandClaimable,
+  STATUS_META,
+  USER_ROLE_META,
+} from '@/src/types';
 
-type AdminTab = 'overview' | 'submissions' | 'stand' | 'analytics' | 'feedback' | 'team';
+type AdminTab = 'overview' | 'submissions' | 'raffle' | 'stand' | 'analytics' | 'feedback' | 'team';
 
 interface AdminDashboardProps {
   onNavigateHome: () => void;
@@ -91,7 +109,7 @@ export function AdminDashboard({
   onNavigateHome,
   onOpenEventAsAttendee,
 }: AdminDashboardProps) {
-  const { user, logout } = useAuth();
+  const { user, role, isAdmin, isHost, canManageEvent, logout } = useAuth();
   const { showToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
@@ -144,24 +162,24 @@ export function AdminDashboard({
   const [showEventModal, setShowEventModal] = useState(false);
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null);
   const [showProjection, setShowProjection] = useState(false);
+  const [showQrScanner, setShowQrScanner] = useState(false);
   const [confirmDeleteSlug, setConfirmDeleteSlug] = useState<string | null>(null);
 
-  // Admins & Attendee Profiles state
+  // Admins, Hosts & Attendee Profiles state
   const [admins, setAdmins] = useState<AdminMember[]>([]);
   const [profilesByUser, setProfilesByUser] = useState<Record<string, AttendeeProfile>>({});
   const [newAdminEmail, setNewAdminEmail] = useState('');
   const [newAdminName, setNewAdminName] = useState('');
+  const [newStaffRole, setNewStaffRole] = useState<StaffRole>('host');
+  const [newAssignedEventIds, setNewAssignedEventIds] = useState<string[]>([]);
   const [adminSaving, setAdminSaving] = useState(false);
+  const [roleBusyId, setRoleBusyId] = useState<string | null>(null);
 
   useEffect(() => {
     setEventsLoading(true);
     const unsub = subscribeAllEvents(
       (list) => {
         setEvents(list);
-        setSelectedSlug((prev) => {
-          if (prev && list.some((e) => e.slug === prev)) return prev;
-          return list[0]?.slug ?? null;
-        });
         setEventsLoading(false);
       },
       (err) => {
@@ -172,19 +190,31 @@ export function AdminDashboard({
     return unsub;
   }, [showToast]);
 
+  const manageableEvents = useMemo(
+    () => (isAdmin ? events : events.filter((e) => canManageEvent(e))),
+    [events, isAdmin, canManageEvent]
+  );
+
+  useEffect(() => {
+    setSelectedSlug((prev) => {
+      if (prev && manageableEvents.some((e) => e.slug === prev)) return prev;
+      return manageableEvents[0]?.slug ?? null;
+    });
+  }, [manageableEvents]);
+
   const activeEvents = useMemo(
-    () => events.filter((e) => e.status === 'active'),
-    [events]
+    () => manageableEvents.filter((e) => e.status === 'active'),
+    [manageableEvents]
   );
 
   const visibleSidebarEvents = useMemo(
-    () => (eventFilter === 'active' ? activeEvents : events),
-    [eventFilter, activeEvents, events]
+    () => (eventFilter === 'active' ? activeEvents : manageableEvents),
+    [eventFilter, activeEvents, manageableEvents]
   );
 
   const selectedEvent = useMemo(
-    () => events.find((e) => e.slug === selectedSlug) ?? null,
-    [events, selectedSlug]
+    () => manageableEvents.find((e) => e.slug === selectedSlug) ?? null,
+    [manageableEvents, selectedSlug]
   );
 
   const handlePushActionClick = useCallback((message: AdminPushActionMessage) => {
@@ -522,12 +552,16 @@ export function AdminDashboard({
   );
 
   useEffect(() => {
+    if (!isAdmin) {
+      setAdmins([]);
+      return;
+    }
     const unsub = subscribeAdmins(
       (list) => setAdmins(list),
       (err) => showToast(formatQuotaOrPermissionError(err), 'error')
     );
     return unsub;
-  }, [showToast]);
+  }, [isAdmin, showToast]);
 
   useEffect(() => {
     const unsub = subscribeAllProfiles(
@@ -577,11 +611,21 @@ export function AdminDashboard({
     });
   }, [submissions, statusFilter, searchQuery, profilesByUser]);
 
+  const eventInventory = useMemo(
+    () => (selectedEvent ? computeEventInventory(selectedEvent, submissions) : null),
+    [selectedEvent, submissions]
+  );
+
+  const standClaimableCount = useMemo(
+    () => submissions.filter(isSubmissionStandClaimable).length,
+    [submissions]
+  );
+
   const standMatches = useMemo(() => {
     const raw = standQuery.trim().toUpperCase();
     const cleaned = raw.startsWith('POWPASS:') ? raw.split(':').pop() || raw : raw;
     if (!cleaned) {
-      return submissions.filter((s) => s.status === 'approved');
+      return submissions.filter(isSubmissionStandClaimable);
     }
     const lower = cleaned.toLowerCase();
     return submissions.filter(
@@ -648,8 +692,28 @@ export function AdminDashboard({
   const handleQuickApprove = async (sub: Submission) => {
     setQuickApproveBusyId(sub.id);
     try {
-      await reviewSubmission(sub.id, 'approved', sub.adminNote);
-      showToast(`Avance de ${sub.userName} aprobado (${sub.passCode}).`, 'success');
+      const outcome = await reviewSubmission(sub.id, 'approved', sub.adminNote, {
+        event: selectedEvent,
+        eventSubmissions: submissions,
+      });
+      if (outcome.awardTier === 'speed_champion') {
+        const rewardLabel = formatAssignedReward(
+          outcome.awardedItem,
+          sub.shirtSize,
+          selectedEvent?.merchName ?? sub.merchName
+        );
+        showToast(
+          `¡Velocidad #${outcome.awardRank}! ${sub.userName} aseguró ${rewardLabel} (${sub.passCode}).`,
+          'success'
+        );
+      } else if (outcome.awardTier === 'raffle_pool') {
+        showToast(
+          `Validado #${outcome.awardRank}: ${sub.userName} ingresó a la Lotería Interna (${sub.passCode}).`,
+          'success'
+        );
+      } else {
+        showToast(`Avance de ${sub.userName} aprobado (${sub.passCode}).`, 'success');
+      }
     } catch (err) {
       showToast(formatQuotaOrPermissionError(err), 'error');
     } finally {
@@ -661,10 +725,16 @@ export function AdminDashboard({
     e.preventDefault();
     setAdminSaving(true);
     try {
-      await addAdminMember(newAdminEmail, newAdminName);
+      await addAdminMember(newAdminEmail, newAdminName, newStaffRole, newAssignedEventIds);
       setNewAdminEmail('');
       setNewAdminName('');
-      showToast('Organizador agregado al equipo admin.', 'success');
+      setNewAssignedEventIds([]);
+      showToast(
+        newStaffRole === 'host'
+          ? 'Host de evento autorizado correctamente.'
+          : 'Administrador agregado al equipo.',
+        'success'
+      );
     } catch (err) {
       showToast(
         err instanceof Error && err.message.includes('válido')
@@ -674,6 +744,25 @@ export function AdminDashboard({
       );
     } finally {
       setAdminSaving(false);
+    }
+  };
+
+  const handleToggleMemberRole = async (member: AdminMember) => {
+    const nextRole: StaffRole = member.role === 'admin' ? 'host' : 'admin';
+    setRoleBusyId(member.id);
+    try {
+      await updateAdminMemberRole(member.id, {
+        role: nextRole,
+        assignedEventIds: nextRole === 'host' ? member.assignedEventIds : [],
+      });
+      showToast(
+        `Rol actualizado para ${member.email}: ${nextRole === 'host' ? 'Host de evento' : 'Administrador'}.`,
+        'success'
+      );
+    } catch (err) {
+      showToast(formatQuotaOrPermissionError(err), 'error');
+    } finally {
+      setRoleBusyId(null);
     }
   };
 
@@ -689,10 +778,11 @@ export function AdminDashboard({
   const navItems: { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }>; count?: number }[] = [
     { id: 'overview', label: 'Eventos y QR', icon: QrCode },
     { id: 'submissions', label: 'Bandeja de avances', icon: Inbox, count: metrics.pending },
-    { id: 'stand', label: 'Stand de merch', icon: Gift, count: metrics.approved },
+    { id: 'raffle', label: 'En espera y Lotería', icon: Dices, count: eventInventory?.rafflePoolCount },
+    { id: 'stand', label: 'Stand de merch', icon: Gift, count: standClaimableCount },
     { id: 'analytics', label: 'Estadísticas', icon: BarChart3 },
     { id: 'feedback', label: 'Feedback y CSV', icon: MessageSquare },
-    { id: 'team', label: 'Equipo admin', icon: Users },
+    ...(isAdmin ? [{ id: 'team' as const, label: 'Equipo y roles', icon: Users }] : []),
   ];
 
   const ratingDistribution = useMemo(() => {
@@ -707,26 +797,27 @@ export function AdminDashboard({
   const renderSidebarContent = () => (
     <div className="flex flex-col h-full">
       {/* Brand */}
-      <div className="h-14 px-5 border-b border-[#242B35] flex items-center justify-between shrink-0">
+      <div className="h-14 px-5 border-b border-[#2B3139] flex items-center justify-between shrink-0">
         <button
           type="button"
           onClick={onNavigateHome}
-          className="font-display text-lg font-bold tracking-tight text-[#F3F5F7] hover:text-[#A3E635] transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-[#EAECEF] hover:text-[#F0B90B] transition-colors whitespace-nowrap"
         >
-          PoW Pass
+          <BrandMark className="w-5 h-5 shrink-0" />
+          <span>PoW Pass</span>
         </button>
         <button
           type="button"
           onClick={() => setMobileMenuOpen(false)}
           aria-label="Cerrar menú"
-          className="lg:hidden p-1.5 text-[#94A3B8] hover:text-[#F3F5F7]"
+          className="lg:hidden p-1.5 text-[#848E9C] hover:text-[#EAECEF]"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
       {/* Navigation */}
-      <nav className="p-3 space-y-1 border-b border-[#242B35]">
+      <nav className="p-3 space-y-1 border-b border-[#2B3139]">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
@@ -740,8 +831,8 @@ export function AdminDashboard({
               }}
               className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 min-h-[40px] rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
                 active
-                  ? 'bg-[#161B22] text-[#A3E635]'
-                  : 'text-[#9CA3AF] hover:text-[#F3F5F7] hover:bg-[#11151B]'
+                  ? 'bg-[#1E2329] text-[#F0B90B]'
+                  : 'text-[#848E9C] hover:text-[#EAECEF] hover:bg-[#181A20]'
               }`}
             >
               <span className="flex items-center gap-2.5 truncate">
@@ -749,7 +840,7 @@ export function AdminDashboard({
                 <span className="truncate">{item.label}</span>
               </span>
               {typeof item.count === 'number' && item.count > 0 && (
-                <span className="font-mono text-xs tabular-nums text-[#F3F5F7]">
+                <span className="font-mono text-xs tabular-nums text-[#EAECEF]">
                   {item.count}
                 </span>
               )}
@@ -761,7 +852,7 @@ export function AdminDashboard({
       {/* Events Switcher */}
       <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
         <div className="px-2 pt-1 flex items-center justify-between">
-          <span className="text-xs font-semibold text-[#94A3B8]">Eventos</span>
+          <span className="text-xs font-semibold text-[#848E9C]">Eventos</span>
           <button
             type="button"
             onClick={() => {
@@ -769,7 +860,7 @@ export function AdminDashboard({
               setShowEventModal(true);
               setMobileMenuOpen(false);
             }}
-            className="inline-flex items-center gap-1 text-xs font-medium text-[#A3E635] hover:underline whitespace-nowrap"
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#F0B90B] hover:underline whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             Nuevo
@@ -777,14 +868,14 @@ export function AdminDashboard({
         </div>
 
         {/* Active vs All Event Filter */}
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#090B0E] border border-[#242B35]">
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#0B0E11] border border-[#2B3139]">
           <button
             type="button"
             onClick={() => setEventFilter('active')}
             className={`px-2 py-1 text-[11px] font-medium rounded-md transition-colors tabular-nums ${
               eventFilter === 'active'
-                ? 'bg-[#161B22] text-[#A3E635]'
-                : 'text-[#94A3B8] hover:text-[#F3F5F7]'
+                ? 'bg-[#1E2329] text-[#F0B90B]'
+                : 'text-[#848E9C] hover:text-[#EAECEF]'
             }`}
           >
             Activos ({activeEvents.length})
@@ -794,21 +885,21 @@ export function AdminDashboard({
             onClick={() => setEventFilter('all')}
             className={`px-2 py-1 text-[11px] font-medium rounded-md transition-colors tabular-nums ${
               eventFilter === 'all'
-                ? 'bg-[#161B22] text-[#F3F5F7]'
-                : 'text-[#94A3B8] hover:text-[#F3F5F7]'
+                ? 'bg-[#1E2329] text-[#EAECEF]'
+                : 'text-[#848E9C] hover:text-[#EAECEF]'
             }`}
           >
-            Todos ({events.length})
+            Todos ({manageableEvents.length})
           </button>
         </div>
 
         {eventsLoading ? (
           <div className="space-y-2 px-1">
-            <div className="h-10 rounded-lg bg-[#161B22] animate-pulse" />
-            <div className="h-10 rounded-lg bg-[#161B22] animate-pulse" />
+            <div className="h-10 rounded-lg bg-[#1E2329] animate-pulse" />
+            <div className="h-10 rounded-lg bg-[#1E2329] animate-pulse" />
           </div>
         ) : visibleSidebarEvents.length === 0 ? (
-          <p className="px-2 py-2 text-xs text-[#64748B]">
+          <p className="px-2 py-2 text-xs text-[#5E6673]">
             {eventFilter === 'active'
               ? 'No hay eventos activos en este momento.'
               : 'Aún no creaste ningún evento.'}
@@ -828,8 +919,8 @@ export function AdminDashboard({
                   }}
                   className={`w-full text-left px-3 py-2.5 rounded-lg transition-colors border ${
                     isSelected
-                      ? 'bg-[#161B22] border-[#2D3643] text-[#F3F5F7]'
-                      : 'bg-transparent border-transparent text-[#9CA3AF] hover:bg-[#11151B] hover:text-[#F3F5F7]'
+                      ? 'bg-[#1E2329] border-[#3B424D] text-[#EAECEF]'
+                      : 'bg-transparent border-transparent text-[#848E9C] hover:bg-[#181A20] hover:text-[#EAECEF]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -840,7 +931,7 @@ export function AdminDashboard({
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-[#64748B] truncate mt-0.5 font-mono tabular-nums">
+                  <p className="text-xs text-[#5E6673] truncate mt-0.5 font-mono tabular-nums">
                     {evt.status === 'active' ? 'Activo' : 'Cerrado'} · {evtCounts?.total ?? 0} envíos
                   </p>
                 </button>
@@ -851,30 +942,30 @@ export function AdminDashboard({
       </div>
 
       {/* Push Notifications Control */}
-      <div className="px-3 py-2.5 border-t border-[#242B35] shrink-0">
+      <div className="px-3 py-2.5 border-t border-[#2B3139] shrink-0">
         <button
           type="button"
           onClick={() => {
             setShowPushModal(true);
             setMobileMenuOpen(false);
           }}
-          className="w-full flex items-center justify-between gap-2 px-3 py-2 min-h-[40px] rounded-lg text-xs font-medium text-[#D1D5DB] hover:bg-[#11151B] hover:text-[#F3F5F7] transition-colors whitespace-nowrap"
+          className="w-full flex items-center justify-between gap-2 px-3 py-2 min-h-[40px] rounded-lg text-xs font-medium text-[#B7BDC6] hover:bg-[#181A20] hover:text-[#EAECEF] transition-colors whitespace-nowrap"
         >
           <span className="flex items-center gap-2 truncate">
             {pushSupport.permission === 'granted' && pushPrefs.enabled ? (
-              <BellRing className="w-4 h-4 text-[#A3E635] shrink-0" />
+              <BellRing className="w-4 h-4 text-[#F0B90B] shrink-0" />
             ) : (
-              <Bell className="w-4 h-4 text-[#94A3B8] shrink-0" />
+              <Bell className="w-4 h-4 text-[#848E9C] shrink-0" />
             )}
             <span className="truncate">Notificaciones push</span>
           </span>
           <span
             className={`font-mono text-[11px] shrink-0 ${
               pushSupport.permission === 'granted' && pushPrefs.enabled
-                ? 'text-[#A3E635]'
+                ? 'text-[#F0B90B]'
                 : pushSupport.permission === 'denied'
                   ? 'text-[#FCA5A5]'
-                  : 'text-[#64748B]'
+                  : 'text-[#5E6673]'
             }`}
           >
             {pushSupport.permission === 'granted' && pushPrefs.enabled
@@ -887,18 +978,23 @@ export function AdminDashboard({
       </div>
 
       {/* Account Footer */}
-      <div className="p-3 border-t border-[#242B35] flex items-center justify-between gap-2 shrink-0">
+      <div className="p-3 border-t border-[#2B3139] flex items-center justify-between gap-2 shrink-0">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-[#F3F5F7] truncate">
-            {user?.displayName || 'Organizador'}
-          </p>
-          <p className="text-[11px] text-[#64748B] truncate">{user?.email}</p>
+          <div className="flex items-center gap-1.5">
+            <p className="text-xs font-medium text-[#EAECEF] truncate">
+              {user?.displayName || 'Organizador'}
+            </p>
+            <span className={`text-[10px] font-semibold shrink-0 ${USER_ROLE_META[role].textClass}`}>
+              · {USER_ROLE_META[role].shortLabel}
+            </span>
+          </div>
+          <p className="text-[11px] text-[#5E6673] truncate">{user?.email}</p>
         </div>
         <button
           type="button"
           onClick={() => void logout()}
           aria-label="Cerrar sesión"
-          className="p-2 rounded-lg text-[#94A3B8] hover:text-[#F3F5F7] hover:bg-[#161B22] transition-colors shrink-0"
+          className="p-2 rounded-lg text-[#848E9C] hover:text-[#EAECEF] hover:bg-[#1E2329] transition-colors shrink-0"
         >
           <LogOut className="w-4 h-4" />
         </button>
@@ -907,9 +1003,9 @@ export function AdminDashboard({
   );
 
   return (
-    <div className="min-h-screen bg-[#090B0E] text-[#F3F5F7] flex">
+    <div className="min-h-screen bg-[#0B0E11] text-[#EAECEF] flex">
       {/* Desktop Left Sidebar (256px) */}
-      <aside className="hidden lg:block w-64 shrink-0 border-r border-[#242B35] bg-[#0C0F14] sticky top-0 h-screen">
+      <aside className="hidden lg:block w-64 shrink-0 border-r border-[#2B3139] bg-[#12151A] sticky top-0 h-screen">
         {renderSidebarContent()}
       </aside>
 
@@ -921,7 +1017,7 @@ export function AdminDashboard({
             if (e.target === e.currentTarget) setMobileMenuOpen(false);
           }}
         >
-          <div className="w-72 max-w-[85vw] bg-[#0C0F14] border-r border-[#242B35] h-full">
+          <div className="w-72 max-w-[85vw] bg-[#12151A] border-r border-[#2B3139] h-full">
             {renderSidebarContent()}
           </div>
         </div>
@@ -930,22 +1026,22 @@ export function AdminDashboard({
       {/* Main Content Viewport */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Contextual Top Bar */}
-        <header className="sticky top-0 z-30 h-14 px-4 sm:px-6 lg:px-8 border-b border-[#242B35] bg-[#090B0E]/95 backdrop-blur-md flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-30 h-14 px-4 sm:px-6 lg:px-8 border-b border-[#2B3139] bg-[#0B0E11]/95 backdrop-blur-md flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Abrir navegación"
-              className="lg:hidden p-2 -ml-2 rounded-lg text-[#94A3B8] hover:text-[#F3F5F7]"
+              className="lg:hidden p-2 -ml-2 rounded-lg text-[#848E9C] hover:text-[#EAECEF]"
             >
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-[#94A3B8] hidden sm:inline whitespace-nowrap">
-                Panel Admin
+              <span className="text-[#848E9C] hidden sm:inline whitespace-nowrap">
+                {isHost ? 'Panel Host' : 'Panel Admin'}
               </span>
-              <span className="text-[#4B5563] hidden sm:inline">/</span>
-              <span className="font-medium text-[#F3F5F7] truncate">
+              <span className="text-[#474D57] hidden sm:inline">/</span>
+              <span className="font-medium text-[#EAECEF] truncate">
                 {selectedEvent
                   ? selectedEvent.title
                   : navItems.find((n) => n.id === activeTab)?.label}
@@ -958,7 +1054,7 @@ export function AdminDashboard({
               <button
                 type="button"
                 onClick={() => onOpenEventAsAttendee(selectedEvent.slug)}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-lg border border-[#242B35] text-xs font-medium text-[#D1D5DB] hover:border-[#A3E635] hover:text-[#A3E635] transition-colors whitespace-nowrap shrink-0"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-lg border border-[#2B3139] text-xs font-medium text-[#B7BDC6] hover:border-[#F0B90B] hover:text-[#F0B90B] transition-colors whitespace-nowrap shrink-0"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 Vista asistente
@@ -970,7 +1066,7 @@ export function AdminDashboard({
                 setEditingEvent(null);
                 setShowEventModal(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-lg bg-[#A3E635] text-[#090B0E] text-xs font-semibold hover:bg-[#bef264] transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-lg bg-[#F0B90B] text-[#0B0E11] text-xs font-semibold hover:bg-[#FCD535] transition-colors whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
               Nuevo evento
@@ -985,16 +1081,16 @@ export function AdminDashboard({
             <div
               role="status"
               aria-live="polite"
-              className="bg-[#161B22] border border-[#A3E635]/50 rounded-2xl px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              className="bg-[#1E2329] border border-[#F0B90B]/50 rounded-2xl px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
               <div className="flex items-start sm:items-center gap-3 min-w-0">
                 {incomingAlerts[0].kind === 'approved_ready' ? (
-                  <Gift className="w-4 h-4 text-[#A3E635] shrink-0 mt-0.5 sm:mt-0" />
+                  <Gift className="w-4 h-4 text-[#F0B90B] shrink-0 mt-0.5 sm:mt-0" />
                 ) : (
-                  <BellRing className="w-4 h-4 text-[#A3E635] shrink-0 mt-0.5 sm:mt-0" />
+                  <BellRing className="w-4 h-4 text-[#F0B90B] shrink-0 mt-0.5 sm:mt-0" />
                 )}
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-[#F3F5F7] truncate">
+                  <p className="text-sm font-medium text-[#EAECEF] truncate">
                     {incomingAlerts.length === 1
                       ? incomingAlerts[0].kind === 'approved_ready'
                         ? `${incomingAlerts[0].userName} completó sus tareas · listo para entregar merch`
@@ -1003,9 +1099,9 @@ export function AdminDashboard({
                           : `${incomingAlerts[0].userName} reenvió su tarea corregida`
                       : `${incomingAlerts.length} nuevas alertas de tareas y entregas en tiempo real`}
                   </p>
-                  <p className="text-xs text-[#94A3B8] truncate">
+                  <p className="text-xs text-[#848E9C] truncate">
                     {incomingAlerts[0].eventTitle} ·{' '}
-                    <span className="font-mono text-[#D1D5DB] tabular-nums">
+                    <span className="font-mono text-[#B7BDC6] tabular-nums">
                       {incomingAlerts[0].passCode}
                     </span>
                     {incomingAlerts[0].kind === 'approved_ready'
@@ -1033,7 +1129,7 @@ export function AdminDashboard({
                     }
                     setIncomingAlerts((prev) => prev.filter((a) => a.id !== top.id));
                   }}
-                  className="px-3.5 py-2 min-h-[38px] rounded-lg bg-[#A3E635] text-[#090B0E] text-xs font-semibold hover:bg-[#bef264] transition-colors whitespace-nowrap"
+                  className="px-3.5 py-2 min-h-[38px] rounded-lg bg-[#F0B90B] text-[#0B0E11] text-xs font-semibold hover:bg-[#FCD535] transition-colors whitespace-nowrap"
                 >
                   {incomingAlerts[0].kind === 'approved_ready'
                     ? 'Entregar en stand'
@@ -1043,7 +1139,7 @@ export function AdminDashboard({
                   type="button"
                   onClick={() => setIncomingAlerts([])}
                   aria-label="Descartar alertas"
-                  className="px-3 py-2 min-h-[38px] rounded-lg border border-[#242B35] text-xs font-medium text-[#94A3B8] hover:text-[#F3F5F7] hover:border-[#364150] transition-colors whitespace-nowrap"
+                  className="px-3 py-2 min-h-[38px] rounded-lg border border-[#2B3139] text-xs font-medium text-[#848E9C] hover:text-[#EAECEF] hover:border-[#474D57] transition-colors whitespace-nowrap"
                 >
                   Descartar
                 </button>
@@ -1051,11 +1147,17 @@ export function AdminDashboard({
             </div>
           )}
 
-          {/* Analytics & Team tabs work across all events */}
+          {/* Analytics & Team tabs work across events */}
           {activeTab === 'analytics' ? (
             <AnalyticsPanel
-              events={events}
-              submissions={allSubmissions}
+              events={manageableEvents}
+              submissions={
+                isAdmin
+                  ? allSubmissions
+                  : allSubmissions.filter((s) =>
+                      manageableEvents.some((e) => e.slug === s.eventId)
+                    )
+              }
               loading={eventsLoading || submissionsLoading}
               selectedSlug={selectedSlug}
               onSelectEvent={(slug) => {
@@ -1068,109 +1170,202 @@ export function AdminDashboard({
               }}
               onOpenStand={() => setActiveTab('stand')}
             />
-          ) : activeTab === 'team' ? (
+          ) : activeTab === 'team' && isAdmin ? (
             <section className="space-y-6">
               <div>
-                <h1 className="font-display text-2xl font-bold text-[#F3F5F7]">
-                  Equipo administrador
+                <h1 className="font-display text-2xl font-bold text-[#EAECEF]">
+                  Equipo y roles de acceso
                 </h1>
-                <p className="text-sm text-[#94A3B8] mt-1">
-                  Autoriza cuentas de Google de tu equipo para revisar avances y entregar merch en el stand al mismo tiempo.
+                <p className="text-sm text-[#848E9C] mt-1">
+                  Administra los tres niveles de acceso de la plataforma: Administrador, Host de
+                  evento y Participante de evento.
                 </p>
+              </div>
+
+              {/* 3-Role Reference Strip */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                {(['admin', 'host', 'participant'] as const).map((r) => (
+                  <div
+                    key={r}
+                    className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-4 space-y-1.5"
+                  >
+                    <p className={`text-xs font-semibold ${USER_ROLE_META[r].textClass}`}>
+                      {USER_ROLE_META[r].label}
+                    </p>
+                    <p className="text-xs text-[#848E9C] leading-relaxed">
+                      {USER_ROLE_META[r].description}
+                    </p>
+                  </div>
+                ))}
               </div>
 
               <form
                 onSubmit={handleAddAdmin}
-                className="bg-[#11151B] border border-[#242B35] rounded-2xl p-5 grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
+                className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-5 space-y-4"
               >
-                <div className="md:col-span-5 space-y-1.5">
-                  <label htmlFor="admin-email" className="block text-xs font-medium text-[#94A3B8]">
-                    Correo de Google del organizador
-                  </label>
-                  <input
-                    id="admin-email"
-                    type="email"
-                    required
-                    value={newAdminEmail}
-                    onChange={(e) => setNewAdminEmail(e.target.value)}
-                    placeholder="staff@comunidad.dev"
-                    className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#090B0E] border border-[#242B35] text-sm text-[#F3F5F7] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none"
-                  />
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                  <div className="md:col-span-4 space-y-1.5">
+                    <label htmlFor="admin-email" className="block text-xs font-medium text-[#848E9C]">
+                      Correo de Google
+                    </label>
+                    <input
+                      id="admin-email"
+                      type="email"
+                      required
+                      value={newAdminEmail}
+                      onChange={(e) => setNewAdminEmail(e.target.value)}
+                      placeholder="host@comunidad.dev"
+                      className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-sm text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none"
+                    />
+                  </div>
+                  <div className="md:col-span-3 space-y-1.5">
+                    <label htmlFor="admin-name" className="block text-xs font-medium text-[#848E9C]">
+                      Nombre (opcional)
+                    </label>
+                    <input
+                      id="admin-name"
+                      type="text"
+                      value={newAdminName}
+                      onChange={(e) => setNewAdminName(e.target.value)}
+                      placeholder="Ej. Host Stand"
+                      className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-sm text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none"
+                    />
+                  </div>
+                  <div className="md:col-span-2 space-y-1.5">
+                    <label htmlFor="staff-role" className="block text-xs font-medium text-[#848E9C]">
+                      Rol
+                    </label>
+                    <select
+                      id="staff-role"
+                      value={newStaffRole}
+                      onChange={(e) => setNewStaffRole(e.target.value as StaffRole)}
+                      className="w-full px-3 py-2.5 min-h-[44px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-sm text-[#EAECEF] focus:border-[#F0B90B] focus:outline-none"
+                    >
+                      <option value="host">Host de evento</option>
+                      <option value="admin">Administrador</option>
+                    </select>
+                  </div>
+                  <div className="md:col-span-3">
+                    <button
+                      type="submit"
+                      disabled={adminSaving}
+                      className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F0B90B] text-[#0B0E11] text-sm font-semibold hover:bg-[#FCD535] transition-colors flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-60"
+                    >
+                      {adminSaving ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <UserPlus className="w-4 h-4" />
+                      )}
+                      Autorizar rol
+                    </button>
+                  </div>
                 </div>
-                <div className="md:col-span-4 space-y-1.5">
-                  <label htmlFor="admin-name" className="block text-xs font-medium text-[#94A3B8]">
-                    Nombre o rol (opcional)
-                  </label>
-                  <input
-                    id="admin-name"
-                    type="text"
-                    value={newAdminName}
-                    onChange={(e) => setNewAdminName(e.target.value)}
-                    placeholder="Ej. Stand de Merch"
-                    className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#090B0E] border border-[#242B35] text-sm text-[#F3F5F7] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none"
-                  />
-                </div>
-                <div className="md:col-span-3">
-                  <button
-                    type="submit"
-                    disabled={adminSaving}
-                    className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#A3E635] text-[#090B0E] text-sm font-semibold hover:bg-[#bef264] transition-colors flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-60"
-                  >
-                    {adminSaving ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <UserPlus className="w-4 h-4" />
-                    )}
-                    Autorizar correo
-                  </button>
-                </div>
+
+                {newStaffRole === 'host' && events.length > 0 && (
+                  <div className="pt-3 border-t border-[#2B3139] space-y-2">
+                    <p className="text-xs text-[#848E9C]">
+                      Eventos asignados al Host (si no marcas ninguno, podrá gestionar todos los
+                      eventos):
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {events.map((evt) => {
+                        const checked = newAssignedEventIds.includes(evt.slug);
+                        return (
+                          <button
+                            key={evt.slug}
+                            type="button"
+                            onClick={() =>
+                              setNewAssignedEventIds((prev) =>
+                                prev.includes(evt.slug)
+                                  ? prev.filter((id) => id !== evt.slug)
+                                  : [...prev, evt.slug]
+                              )
+                            }
+                            className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                              checked
+                                ? 'bg-[#1E2329] border-[#0ECB81] text-[#0ECB81]'
+                                : 'bg-[#0B0E11] border-[#2B3139] text-[#848E9C] hover:text-[#EAECEF]'
+                            }`}
+                          >
+                            {evt.title}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </form>
 
-              <div className="bg-[#11151B] border border-[#242B35] rounded-2xl overflow-hidden">
-                <div className="px-5 py-3.5 border-b border-[#242B35] flex items-center justify-between text-xs text-[#94A3B8]">
-                  <span>Organizadores con acceso</span>
+              <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-[#2B3139] flex items-center justify-between text-xs text-[#848E9C]">
+                  <span>Admins y Hosts con acceso al panel</span>
                   <span className="font-mono tabular-nums">{admins.length + 1} cuentas</span>
                 </div>
 
-                <div className="divide-y divide-[#242B35]">
+                <div className="divide-y divide-[#2B3139]">
                   {/* Bootstrap Owner */}
                   <div className="px-5 py-4 flex items-center justify-between gap-4">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-[#F3F5F7] truncate">
+                      <p className="text-sm font-medium text-[#EAECEF] truncate">
                         {BOOTSTRAP_ADMIN_EMAIL}
                       </p>
-                      <p className="text-xs text-[#94A3B8] mt-0.5">
+                      <p className="text-xs text-[#848E9C] mt-0.5">
                         Administrador principal · Acceso permanente
                       </p>
                     </div>
-                    <span className="text-xs font-medium text-[#A3E635] shrink-0">
-                      Propietario
+                    <span className="text-xs font-semibold text-[#F0B90B] shrink-0">
+                      Administrador
                     </span>
                   </div>
 
                   {admins.map((member) => (
                     <div
                       key={member.id}
-                      className="px-5 py-4 flex items-center justify-between gap-4"
+                      className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-[#F3F5F7] truncate">
-                          {member.email}
-                        </p>
-                        <p className="text-xs text-[#94A3B8] mt-0.5">
-                          {[member.displayName || 'Organizador', `Agregado ${formatDateTime(member.createdAt)}`]
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-medium text-[#EAECEF] truncate">
+                            {member.email}
+                          </p>
+                          <span
+                            className={`text-xs font-semibold shrink-0 ${USER_ROLE_META[member.role].textClass}`}
+                          >
+                            · {USER_ROLE_META[member.role].label}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#848E9C] mt-0.5">
+                          {[
+                            member.displayName || USER_ROLE_META[member.role].label,
+                            member.role === 'host'
+                              ? member.assignedEventIds.length > 0
+                                ? `Eventos: ${member.assignedEventIds.join(', ')}`
+                                : 'Todos los eventos'
+                              : 'Acceso global',
+                            `Agregado ${formatDateTime(member.createdAt)}`,
+                          ]
                             .filter(Boolean)
                             .join(' · ')}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleRemoveAdmin(member)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-lg border border-[#242B35] text-xs font-medium text-[#FCA5A5] hover:border-[#EF4444] transition-colors shrink-0"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        Quitar
-                      </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={roleBusyId === member.id}
+                          onClick={() => void handleToggleMemberRole(member)}
+                          className="px-3 py-1.5 min-h-[36px] rounded-lg border border-[#2B3139] text-xs font-medium text-[#EAECEF] hover:border-[#F0B90B] hover:text-[#F0B90B] transition-colors whitespace-nowrap disabled:opacity-50"
+                        >
+                          Cambiar a {member.role === 'admin' ? 'Host' : 'Admin'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleRemoveAdmin(member)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-lg border border-[#2B3139] text-xs font-medium text-[#FCA5A5] hover:border-[#F6465D] transition-colors shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Quitar
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1178,20 +1373,20 @@ export function AdminDashboard({
             </section>
           ) : eventsLoading ? (
             <div className="space-y-4">
-              <div className="h-28 rounded-2xl bg-[#11151B] border border-[#242B35] animate-pulse" />
-              <div className="h-72 rounded-2xl bg-[#11151B] border border-[#242B35] animate-pulse" />
+              <div className="h-28 rounded-2xl bg-[#181A20] border border-[#2B3139] animate-pulse" />
+              <div className="h-72 rounded-2xl bg-[#181A20] border border-[#2B3139] animate-pulse" />
             </div>
           ) : !selectedEvent ? (
             /* Empty State when no events exist yet */
-            <div className="bg-[#11151B] border border-[#242B35] rounded-2xl p-8 sm:p-12 text-center max-w-xl mx-auto my-8 space-y-5">
-              <div className="w-12 h-12 rounded-xl bg-[#161B22] border border-[#242B35] flex items-center justify-center mx-auto text-[#A3E635]">
+            <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-8 sm:p-12 text-center max-w-xl mx-auto my-8 space-y-5">
+              <div className="w-12 h-12 rounded-xl bg-[#1E2329] border border-[#2B3139] flex items-center justify-center mx-auto text-[#F0B90B]">
                 <QrCode className="w-6 h-6" />
               </div>
               <div className="space-y-2">
-                <h1 className="font-display text-2xl font-bold text-[#F3F5F7]">
+                <h1 className="font-display text-2xl font-bold text-[#EAECEF]">
                   Crea tu primer evento con código QR
                 </h1>
-                <p className="text-sm text-[#94A3B8] leading-relaxed">
+                <p className="text-sm text-[#848E9C] leading-relaxed">
                   Define la consigna del evento y la merch a entregar. Generaremos al instante un
                   enlace y un QR proyectable para que los asistentes suban su GitHub, despliegue y
                   feedback de la jornada.
@@ -1203,7 +1398,7 @@ export function AdminDashboard({
                   setEditingEvent(null);
                   setShowEventModal(true);
                 }}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[48px] rounded-xl bg-[#A3E635] text-[#090B0E] text-sm font-semibold hover:bg-[#bef264] transition-colors"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[48px] rounded-xl bg-[#F0B90B] text-[#0B0E11] text-sm font-semibold hover:bg-[#FCD535] transition-colors"
               >
                 <Plus className="w-4 h-4" />
                 Crear primer evento
@@ -1212,31 +1407,31 @@ export function AdminDashboard({
           ) : (
             <>
               {/* Shared 4-column KPI strip across event views */}
-              <section className="grid grid-cols-2 lg:grid-cols-4 border border-[#242B35] rounded-2xl bg-[#11151B] divide-y lg:divide-y-0 divide-x-0 sm:divide-x divide-[#242B35] overflow-hidden">
+              <section className="grid grid-cols-2 lg:grid-cols-4 border border-[#2B3139] rounded-2xl bg-[#181A20] divide-y lg:divide-y-0 divide-x-0 sm:divide-x divide-[#2B3139] overflow-hidden">
                 <div className="p-4 sm:p-5">
-                  <p className="text-xs text-[#94A3B8]">Avances recibidos</p>
-                  <p className="font-mono text-2xl font-semibold text-[#F3F5F7] tabular-nums mt-1">
+                  <p className="text-xs text-[#848E9C]">Avances recibidos</p>
+                  <p className="font-mono text-2xl font-semibold text-[#EAECEF] tabular-nums mt-1">
                     {metrics.total}
                   </p>
                 </div>
                 <div className="p-4 sm:p-5">
-                  <p className="text-xs text-[#94A3B8]">Pendientes de revisión</p>
+                  <p className="text-xs text-[#848E9C]">Pendientes de revisión</p>
                   <p className="font-mono text-2xl font-semibold text-[#F59E0B] tabular-nums mt-1">
                     {metrics.pending}
                   </p>
                 </div>
                 <div className="p-4 sm:p-5">
-                  <p className="text-xs text-[#94A3B8]">Aprobados por retirar</p>
-                  <p className="font-mono text-2xl font-semibold text-[#A3E635] tabular-nums mt-1">
+                  <p className="text-xs text-[#848E9C]">Aprobados por retirar</p>
+                  <p className="font-mono text-2xl font-semibold text-[#F0B90B] tabular-nums mt-1">
                     {metrics.approved}
                   </p>
                 </div>
                 <div className="p-4 sm:p-5">
-                  <p className="text-xs text-[#94A3B8]">Merch entregada</p>
-                  <p className="font-mono text-2xl font-semibold text-[#F3F5F7] tabular-nums mt-1">
+                  <p className="text-xs text-[#848E9C]">Merch entregada</p>
+                  <p className="font-mono text-2xl font-semibold text-[#EAECEF] tabular-nums mt-1">
                     {metrics.claimed}
                     {selectedEvent.merchStock > 0 && (
-                      <span className="text-sm font-normal text-[#64748B]">
+                      <span className="text-sm font-normal text-[#5E6673]">
                         {' '}
                         / {selectedEvent.merchStock}
                       </span>
@@ -1251,8 +1446,8 @@ export function AdminDashboard({
                   {/* Active Events Directory Strip */}
                   <section className="space-y-3">
                     <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2 text-xs text-[#94A3B8]">
-                        <h2 className="font-display text-sm font-semibold text-[#F3F5F7]">
+                      <div className="flex items-center gap-2 text-xs text-[#848E9C]">
+                        <h2 className="font-display text-sm font-semibold text-[#EAECEF]">
                           Eventos activos
                         </h2>
                         <span aria-hidden="true">·</span>
@@ -1266,7 +1461,7 @@ export function AdminDashboard({
                           setEditingEvent(null);
                           setShowEventModal(true);
                         }}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[#A3E635] hover:underline whitespace-nowrap"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[#F0B90B] hover:underline whitespace-nowrap"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         Crear evento
@@ -1274,7 +1469,7 @@ export function AdminDashboard({
                     </div>
 
                     {activeEvents.length === 0 ? (
-                      <div className="bg-[#11151B] border border-[#242B35] rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-[#94A3B8]">
+                      <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-[#848E9C]">
                         <span>Todos tus eventos están cerrados actualmente.</span>
                         <button
                           type="button"
@@ -1282,7 +1477,7 @@ export function AdminDashboard({
                             setEditingEvent(null);
                             setShowEventModal(true);
                           }}
-                          className="text-xs font-semibold text-[#A3E635] hover:underline whitespace-nowrap"
+                          className="text-xs font-semibold text-[#F0B90B] hover:underline whitespace-nowrap"
                         >
                           Crear nuevo evento activo
                         </button>
@@ -1304,25 +1499,25 @@ export function AdminDashboard({
                               onClick={() => setSelectedSlug(evt.slug)}
                               className={`text-left rounded-xl p-4 border transition-colors space-y-2.5 ${
                                 isCurrent
-                                  ? 'bg-[#161B22] border-[#A3E635]/60'
-                                  : 'bg-[#11151B] border-[#242B35] hover:border-[#364150]'
+                                  ? 'bg-[#1E2329] border-[#F0B90B]/60'
+                                  : 'bg-[#181A20] border-[#2B3139] hover:border-[#474D57]'
                               }`}
                             >
                               <div className="flex items-start justify-between gap-2">
-                                <p className="font-display text-sm font-semibold text-[#F3F5F7] truncate">
+                                <p className="font-display text-sm font-semibold text-[#EAECEF] truncate">
                                   {evt.title}
                                 </p>
-                                <span className="text-[11px] font-medium text-[#A3E635] shrink-0">
+                                <span className="text-[11px] font-medium text-[#F0B90B] shrink-0">
                                   Activo
                                 </span>
                               </div>
-                              <p className="text-xs text-[#94A3B8] truncate">
+                              <p className="text-xs text-[#848E9C] truncate">
                                 {evt.merchName}
                                 {evt.eventDate ? ` · ${evt.eventDate}` : ''}
                               </p>
-                              <div className="pt-2 border-t border-[#242B35] flex items-center justify-between text-xs font-mono tabular-nums text-[#94A3B8]">
+                              <div className="pt-2 border-t border-[#2B3139] flex items-center justify-between text-xs font-mono tabular-nums text-[#848E9C]">
                                 <span>{c.total} envíos</span>
-                                <span className={c.pending > 0 ? 'text-[#F59E0B]' : 'text-[#64748B]'}>
+                                <span className={c.pending > 0 ? 'text-[#F59E0B]' : 'text-[#5E6673]'}>
                                   {c.pending} pendientes
                                 </span>
                               </div>
@@ -1336,15 +1531,15 @@ export function AdminDashboard({
                   {/* Selected Event Details + QR Generator */}
                   <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
                     {/* Event Details & Link Controls */}
-                    <div className="lg:col-span-7 bg-[#11151B] border border-[#242B35] rounded-2xl p-6 flex flex-col justify-between gap-6">
+                    <div className="lg:col-span-7 bg-[#181A20] border border-[#2B3139] rounded-2xl p-6 flex flex-col justify-between gap-6">
                       <div className="space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-[#94A3B8]">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-[#848E9C]">
                             <span
                               className={
                                 selectedEvent.status === 'active'
-                                  ? 'text-[#A3E635] font-semibold'
-                                  : 'text-[#EF4444] font-semibold'
+                                  ? 'text-[#F0B90B] font-semibold'
+                                  : 'text-[#F6465D] font-semibold'
                               }
                             >
                               {selectedEvent.status === 'active' ? 'Activo' : 'Cerrado'}
@@ -1370,7 +1565,7 @@ export function AdminDashboard({
                                 setEditingEvent(selectedEvent);
                                 setShowEventModal(true);
                               }}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-lg border border-[#242B35] text-xs font-medium text-[#D1D5DB] hover:border-[#A3E635] hover:text-[#F3F5F7] transition-colors whitespace-nowrap"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-lg border border-[#2B3139] text-xs font-medium text-[#B7BDC6] hover:border-[#F0B90B] hover:text-[#EAECEF] transition-colors whitespace-nowrap"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                               Editar
@@ -1378,31 +1573,31 @@ export function AdminDashboard({
                             <button
                               type="button"
                               onClick={() => void handleToggleEventStatus()}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-lg border border-[#242B35] text-xs font-medium text-[#D1D5DB] hover:border-[#364150] hover:text-[#F3F5F7] transition-colors whitespace-nowrap"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-lg border border-[#2B3139] text-xs font-medium text-[#B7BDC6] hover:border-[#474D57] hover:text-[#EAECEF] transition-colors whitespace-nowrap"
                             >
                               {selectedEvent.status === 'active' ? 'Cerrar envíos' : 'Reabrir envíos'}
                             </button>
                           </div>
                         </div>
 
-                        <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#F3F5F7]">
+                        <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#EAECEF]">
                           {selectedEvent.title}
                         </h1>
 
-                        <p className="text-sm text-[#D1D5DB] leading-relaxed whitespace-pre-line">
+                        <p className="text-sm text-[#B7BDC6] leading-relaxed whitespace-pre-line">
                           {selectedEvent.description}
                         </p>
 
-                        <div className="pt-4 border-t border-[#242B35] grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                        <div className="pt-4 border-t border-[#2B3139] grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                           <div>
-                            <p className="text-xs text-[#94A3B8]">Merch de recompensa</p>
-                            <p className="font-medium text-[#F3F5F7] mt-0.5">
+                            <p className="text-xs text-[#848E9C]">Merch de recompensa</p>
+                            <p className="font-medium text-[#EAECEF] mt-0.5">
                               {selectedEvent.merchName}
                             </p>
                           </div>
                           <div>
-                            <p className="text-xs text-[#94A3B8]">Pregunta de feedback</p>
-                            <p className="text-[#D1D5DB] mt-0.5">
+                            <p className="text-xs text-[#848E9C]">Pregunta de feedback</p>
+                            <p className="text-[#B7BDC6] mt-0.5">
                               {selectedEvent.feedbackPrompt || 'Feedback general de la jornada'}
                             </p>
                           </div>
@@ -1410,17 +1605,17 @@ export function AdminDashboard({
                       </div>
 
                       {/* Direct Link Copy Box & Danger Zone */}
-                      <div className="space-y-4 pt-4 border-t border-[#242B35]">
+                      <div className="space-y-4 pt-4 border-t border-[#2B3139]">
                         <div className="space-y-1.5">
-                          <p className="text-xs text-[#94A3B8]">Enlace público para asistentes</p>
+                          <p className="text-xs text-[#848E9C]">Enlace público para asistentes</p>
                           <div className="flex items-center gap-2">
-                            <code className="flex-1 px-3 py-2.5 rounded-xl bg-[#090B0E] border border-[#242B35] text-xs font-mono text-[#A3E635] truncate">
+                            <code className="flex-1 px-3 py-2.5 rounded-xl bg-[#0B0E11] border border-[#2B3139] text-xs font-mono text-[#F0B90B] truncate">
                               {shareUrl}
                             </code>
                             <button
                               type="button"
                               onClick={() => void handleCopyLink()}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl bg-[#161B22] border border-[#242B35] text-xs font-medium text-[#F3F5F7] hover:border-[#A3E635] transition-colors whitespace-nowrap shrink-0"
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl bg-[#1E2329] border border-[#2B3139] text-xs font-medium text-[#EAECEF] hover:border-[#F0B90B] transition-colors whitespace-nowrap shrink-0"
                             >
                               <Copy className="w-3.5 h-3.5" />
                               Copiar
@@ -1432,40 +1627,41 @@ export function AdminDashboard({
                           <button
                             type="button"
                             onClick={() => onOpenEventAsAttendee(selectedEvent.slug)}
-                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#A3E635] hover:underline"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#F0B90B] hover:underline"
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
                             Probar perspectiva de asistente
                           </button>
 
-                          {confirmDeleteSlug === selectedEvent.slug ? (
-                            <div className="flex items-center gap-2 text-xs">
-                              <span className="text-[#FCA5A5]">¿Eliminar evento?</span>
+                          {isAdmin &&
+                            (confirmDeleteSlug === selectedEvent.slug ? (
+                              <div className="flex items-center gap-2 text-xs">
+                                <span className="text-[#FCA5A5]">¿Eliminar evento?</span>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeleteEvent(selectedEvent.slug)}
+                                  className="px-2.5 py-1 rounded-md bg-[#F6465D] text-white font-semibold"
+                                >
+                                  Sí, eliminar
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteSlug(null)}
+                                  className="px-2.5 py-1 rounded-md border border-[#2B3139] text-[#848E9C]"
+                                >
+                                  Cancelar
+                                </button>
+                              </div>
+                            ) : (
                               <button
                                 type="button"
-                                onClick={() => void handleDeleteEvent(selectedEvent.slug)}
-                                className="px-2.5 py-1 rounded-md bg-[#EF4444] text-white font-semibold"
+                                onClick={() => setConfirmDeleteSlug(selectedEvent.slug)}
+                                className="inline-flex items-center gap-1 text-xs text-[#5E6673] hover:text-[#F6465D] transition-colors"
                               >
-                                Sí, eliminar
+                                <Trash2 className="w-3.5 h-3.5" />
+                                Eliminar evento
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteSlug(null)}
-                                className="px-2.5 py-1 rounded-md border border-[#242B35] text-[#94A3B8]"
-                              >
-                                Cancelar
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteSlug(selectedEvent.slug)}
-                              className="inline-flex items-center gap-1 text-xs text-[#64748B] hover:text-[#EF4444] transition-colors"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              Eliminar evento
-                            </button>
-                          )}
+                            ))}
                         </div>
                       </div>
                     </div>
@@ -1483,13 +1679,13 @@ export function AdminDashboard({
                   </section>
 
                   {/* Real-time Incoming Tasks Queue for Immediate Approval */}
-                  <section className="bg-[#11151B] border border-[#242B35] rounded-2xl overflow-hidden">
-                    <div className="px-5 py-4 border-b border-[#242B35] flex flex-wrap items-center justify-between gap-3">
+                  <section className="bg-[#181A20] border border-[#2B3139] rounded-2xl overflow-hidden">
+                    <div className="px-5 py-4 border-b border-[#2B3139] flex flex-wrap items-center justify-between gap-3">
                       <div className="space-y-0.5">
-                        <h2 className="font-display text-base font-bold text-[#F3F5F7]">
+                        <h2 className="font-display text-base font-bold text-[#EAECEF]">
                           Tareas enviadas en tiempo real para aprobación
                         </h2>
-                        <p className="text-xs text-[#94A3B8]">
+                        <p className="text-xs text-[#848E9C]">
                           Los nuevos avances aparecen automáticamente al ser enviados por los asistentes.
                         </p>
                       </div>
@@ -1509,7 +1705,7 @@ export function AdminDashboard({
                               'success'
                             );
                           }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-lg border border-[#242B35] text-xs font-medium text-[#D1D5DB] hover:border-[#A3E635] hover:text-[#A3E635] transition-colors whitespace-nowrap disabled:opacity-40"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-lg border border-[#2B3139] text-xs font-medium text-[#B7BDC6] hover:border-[#F0B90B] hover:text-[#F0B90B] transition-colors whitespace-nowrap disabled:opacity-40"
                         >
                           <FileSpreadsheet className="w-3.5 h-3.5" />
                           Exportar CSV ({submissions.length})
@@ -1517,7 +1713,7 @@ export function AdminDashboard({
                         <button
                           type="button"
                           onClick={() => setActiveTab('submissions')}
-                          className="text-xs font-medium text-[#A3E635] hover:underline whitespace-nowrap"
+                          className="text-xs font-medium text-[#F0B90B] hover:underline whitespace-nowrap"
                         >
                           Ver bandeja completa ({metrics.total}) →
                         </button>
@@ -1526,27 +1722,27 @@ export function AdminDashboard({
 
                     {submissionsLoading ? (
                       <div className="p-5 space-y-3">
-                        <div className="h-12 rounded-lg bg-[#161B22] animate-pulse" />
-                        <div className="h-12 rounded-lg bg-[#161B22] animate-pulse" />
+                        <div className="h-12 rounded-lg bg-[#1E2329] animate-pulse" />
+                        <div className="h-12 rounded-lg bg-[#1E2329] animate-pulse" />
                       </div>
                     ) : pendingSubmissions.length === 0 ? (
-                      <div className="p-8 text-center text-sm text-[#94A3B8]">
+                      <div className="p-8 text-center text-sm text-[#848E9C]">
                         {metrics.total === 0
                           ? 'Esperando el primer avance del evento. Proyecta el código QR para iniciar la recepción en vivo.'
                           : 'No quedan tareas pendientes de aprobación en este evento.'}
                       </div>
                     ) : (
-                      <div className="divide-y divide-[#242B35]">
+                      <div className="divide-y divide-[#2B3139]">
                         {pendingSubmissions.slice(0, 6).map((sub) => {
                           const profile = profilesByUser[sub.userId];
                           return (
                           <div
                             key={sub.id}
-                            className="p-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-[#161B22] transition-colors"
+                            className="p-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-[#1E2329] transition-colors"
                           >
                             <div className="min-w-0 space-y-1.5 flex-1">
-                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#94A3B8]">
-                                <span className="font-semibold text-sm text-[#F3F5F7]">
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#848E9C]">
+                                <span className="font-semibold text-sm text-[#EAECEF]">
                                   {sub.userName}
                                 </span>
                                 {profile?.githubUsername && (
@@ -1554,7 +1750,7 @@ export function AdminDashboard({
                                     href={buildGithubProfileUrl(profile.githubUsername)}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="font-mono text-[#A3E635] hover:underline"
+                                    className="font-mono text-[#F0B90B] hover:underline"
                                   >
                                     @{profile.githubUsername}
                                   </a>
@@ -1566,47 +1762,60 @@ export function AdminDashboard({
                                       href={profile.portfolioUrl}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="text-[#CBD5E1] hover:text-[#A3E635] transition-colors"
+                                      className="text-[#B7BDC6] hover:text-[#F0B90B] transition-colors"
                                     >
                                       {formatPortfolioHost(profile.portfolioUrl)}
                                     </a>
                                   </>
                                 )}
                                 <span aria-hidden="true">·</span>
-                                <span className="font-mono text-[#D1D5DB] tabular-nums">
+                                <span className="font-mono text-[#B7BDC6] tabular-nums">
                                   {sub.passCode}
                                 </span>
                                 <span aria-hidden="true">·</span>
                                 <span>{formatDateTime(sub.createdAt)}</span>
                                 <span aria-hidden="true">·</span>
-                                <span className="inline-flex items-center gap-1 font-mono text-[#A3E635] tabular-nums">
-                                  <Star className="w-3 h-3 fill-[#A3E635]" />
+                                <span className="inline-flex items-center gap-1 font-mono text-[#F0B90B] tabular-nums">
+                                  <Star className="w-3 h-3 fill-[#F0B90B]" />
                                   {sub.feedbackRating}/5
                                 </span>
                               </div>
-                              <p className="text-xs text-[#9CA3AF] line-clamp-1">
+                              <p className="text-xs text-[#848E9C] line-clamp-1">
                                 {sub.feedbackText}
                               </p>
                               <div className="flex flex-wrap items-center gap-3 text-xs pt-0.5">
-                                <a
-                                  href={sub.githubUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-[#D1D5DB] hover:text-[#A3E635] transition-colors"
-                                >
-                                  <Github className="w-3.5 h-3.5" />
-                                  GitHub
-                                </a>
-                                <span className="text-[#364150]">/</span>
-                                <a
-                                  href={sub.deployUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-[#D1D5DB] hover:text-[#A3E635] transition-colors"
-                                >
-                                  <Globe className="w-3.5 h-3.5" />
-                                  Deploy en vivo
-                                </a>
+                                {sub.screenshotDataUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setInspectingId(sub.id)}
+                                    className="inline-flex items-center gap-1 text-[#F0B90B] hover:underline font-medium"
+                                  >
+                                    <ImageIcon className="w-3.5 h-3.5" />
+                                    Pantallazo
+                                  </button>
+                                )}
+                                {sub.githubUrl && (
+                                  <a
+                                    href={sub.githubUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-[#B7BDC6] hover:text-[#F0B90B] transition-colors"
+                                  >
+                                    <Github className="w-3.5 h-3.5" />
+                                    GitHub
+                                  </a>
+                                )}
+                                {sub.deployUrl && (
+                                  <a
+                                    href={sub.deployUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-[#B7BDC6] hover:text-[#F0B90B] transition-colors"
+                                  >
+                                    <Globe className="w-3.5 h-3.5" />
+                                    Deploy en vivo
+                                  </a>
+                                )}
                               </div>
                             </div>
 
@@ -1614,7 +1823,7 @@ export function AdminDashboard({
                               <button
                                 type="button"
                                 onClick={() => setInspectingId(sub.id)}
-                                className="px-3.5 py-2 min-h-[40px] rounded-lg border border-[#242B35] text-xs font-medium text-[#D1D5DB] hover:border-[#364150] hover:text-[#F3F5F7] transition-colors whitespace-nowrap"
+                                className="px-3.5 py-2 min-h-[40px] rounded-lg border border-[#2B3139] text-xs font-medium text-[#B7BDC6] hover:border-[#474D57] hover:text-[#EAECEF] transition-colors whitespace-nowrap"
                               >
                                 Inspeccionar
                               </button>
@@ -1622,7 +1831,7 @@ export function AdminDashboard({
                                 type="button"
                                 disabled={quickApproveBusyId === sub.id}
                                 onClick={() => void handleQuickApprove(sub)}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-lg bg-[#A3E635] text-[#090B0E] text-xs font-semibold hover:bg-[#bef264] transition-colors whitespace-nowrap disabled:opacity-60"
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-lg bg-[#F0B90B] text-[#0B0E11] text-xs font-semibold hover:bg-[#FCD535] transition-colors whitespace-nowrap disabled:opacity-60"
                               >
                                 {quickApproveBusyId === sub.id ? (
                                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1656,7 +1865,7 @@ export function AdminDashboard({
                 <section className="space-y-4">
                   {/* Toolbar: Filter Tabs + Live Search */}
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                    <div className="flex items-center gap-1 p-1 bg-[#11151B] border border-[#242B35] rounded-xl overflow-x-auto">
+                    <div className="flex items-center gap-1 p-1 bg-[#181A20] border border-[#2B3139] rounded-xl overflow-x-auto">
                       {(
                         [
                           { id: 'all', label: `Todos (${metrics.total})` },
@@ -1672,8 +1881,8 @@ export function AdminDashboard({
                           onClick={() => setStatusFilter(tab.id)}
                           className={`px-3 py-1.5 min-h-[34px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 tabular-nums ${
                             statusFilter === tab.id
-                              ? 'bg-[#161B22] text-[#A3E635]'
-                              : 'text-[#94A3B8] hover:text-[#F3F5F7]'
+                              ? 'bg-[#1E2329] text-[#F0B90B]'
+                              : 'text-[#848E9C] hover:text-[#EAECEF]'
                           }`}
                         >
                           {tab.label}
@@ -1683,13 +1892,13 @@ export function AdminDashboard({
 
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto">
                       <div className="relative w-full sm:w-64">
-                        <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <Search className="w-4 h-4 text-[#5E6673] absolute left-3.5 top-1/2 -translate-y-1/2" />
                         <input
                           type="search"
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
                           placeholder="Buscar nombre, correo o código..."
-                          className="w-full pl-9 pr-3.5 py-2 min-h-[42px] rounded-xl bg-[#11151B] border border-[#242B35] text-sm text-[#F3F5F7] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none"
+                          className="w-full pl-9 pr-3.5 py-2 min-h-[42px] rounded-xl bg-[#181A20] border border-[#2B3139] text-sm text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none"
                         />
                       </div>
                       <button
@@ -1709,7 +1918,7 @@ export function AdminDashboard({
                             'success'
                           );
                         }}
-                        className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[42px] rounded-xl bg-[#A3E635] text-[#090B0E] text-xs font-semibold hover:bg-[#bef264] transition-colors whitespace-nowrap shrink-0 tabular-nums disabled:opacity-40"
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[42px] rounded-xl bg-[#F0B90B] text-[#0B0E11] text-xs font-semibold hover:bg-[#FCD535] transition-colors whitespace-nowrap shrink-0 tabular-nums disabled:opacity-40"
                       >
                         <FileSpreadsheet className="w-4 h-4" />
                         Exportar CSV ({filteredSubmissions.length})
@@ -1718,21 +1927,21 @@ export function AdminDashboard({
                   </div>
 
                   {/* High-Density Data Table */}
-                  <div className="bg-[#11151B] border border-[#242B35] rounded-2xl overflow-hidden">
+                  <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl overflow-hidden">
                     {submissionsLoading ? (
                       <div className="p-6 space-y-3">
-                        <div className="h-11 rounded-lg bg-[#161B22] animate-pulse" />
-                        <div className="h-11 rounded-lg bg-[#161B22] animate-pulse" />
-                        <div className="h-11 rounded-lg bg-[#161B22] animate-pulse" />
+                        <div className="h-11 rounded-lg bg-[#1E2329] animate-pulse" />
+                        <div className="h-11 rounded-lg bg-[#1E2329] animate-pulse" />
+                        <div className="h-11 rounded-lg bg-[#1E2329] animate-pulse" />
                       </div>
                     ) : filteredSubmissions.length === 0 ? (
                       <div className="p-10 text-center space-y-3">
-                        <p className="font-display text-base font-semibold text-[#F3F5F7]">
+                        <p className="font-display text-base font-semibold text-[#EAECEF]">
                           {submissions.length === 0
                             ? 'Todavía no hay avances en este evento'
                             : 'Sin resultados para este filtro'}
                         </p>
-                        <p className="text-sm text-[#94A3B8] max-w-md mx-auto">
+                        <p className="text-sm text-[#848E9C] max-w-md mx-auto">
                           {submissions.length === 0
                             ? 'Proyecta el código QR o comparte el enlace para que los asistentes comiencen a subir sus tareas.'
                             : 'Prueba limpiando la búsqueda o seleccionando otro estado.'}
@@ -1741,7 +1950,7 @@ export function AdminDashboard({
                           <button
                             type="button"
                             onClick={() => setShowProjection(true)}
-                            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] rounded-xl bg-[#A3E635] text-[#090B0E] text-xs font-semibold hover:bg-[#bef264] transition-colors"
+                            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] rounded-xl bg-[#F0B90B] text-[#0B0E11] text-xs font-semibold hover:bg-[#FCD535] transition-colors"
                           >
                             <Maximize2 className="w-3.5 h-3.5" />
                             Proyectar código QR
@@ -1752,7 +1961,7 @@ export function AdminDashboard({
                       <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                           <thead>
-                            <tr className="border-b border-[#242B35] text-xs text-[#94A3B8]">
+                            <tr className="border-b border-[#2B3139] text-xs text-[#848E9C]">
                               <th className="py-3 px-4 font-medium">Asistente</th>
                               <th className="py-3 px-4 font-medium">Código</th>
                               <th className="py-3 px-4 font-medium">Enlaces</th>
@@ -1761,7 +1970,7 @@ export function AdminDashboard({
                               <th className="py-3 px-4 font-medium text-right">Acción</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-[#242B35] text-sm">
+                          <tbody className="divide-y divide-[#2B3139] text-sm">
                             {filteredSubmissions.map((sub) => {
                               const st = STATUS_META[sub.status];
                               const profile = profilesByUser[sub.userId];
@@ -1769,21 +1978,21 @@ export function AdminDashboard({
                                 <tr
                                   key={sub.id}
                                   onClick={() => setInspectingId(sub.id)}
-                                  className="hover:bg-[#161B22] transition-colors cursor-pointer"
+                                  className="hover:bg-[#1E2329] transition-colors cursor-pointer"
                                 >
                                   <td className="py-3 px-4">
                                     <div className="min-w-[180px] space-y-0.5">
                                       <div className="flex items-center gap-2 max-w-[260px]">
-                                        <p className="font-medium text-[#F3F5F7] truncate">
+                                        <p className="font-medium text-[#EAECEF] truncate">
                                           {sub.userName}
                                         </p>
                                         {profile?.headline && (
-                                          <span className="text-[11px] text-[#94A3B8] truncate hidden xl:inline">
+                                          <span className="text-[11px] text-[#848E9C] truncate hidden xl:inline">
                                             · {profile.headline}
                                           </span>
                                         )}
                                       </div>
-                                      <p className="text-xs text-[#64748B] truncate max-w-[240px]">
+                                      <p className="text-xs text-[#5E6673] truncate max-w-[240px]">
                                         {sub.userEmail}
                                       </p>
                                       {(profile?.githubUsername || profile?.portfolioUrl) && (
@@ -1796,14 +2005,14 @@ export function AdminDashboard({
                                               href={buildGithubProfileUrl(profile.githubUsername)}
                                               target="_blank"
                                               rel="noopener noreferrer"
-                                              className="inline-flex items-center gap-1 font-mono text-[#A3E635] hover:underline"
+                                              className="inline-flex items-center gap-1 font-mono text-[#F0B90B] hover:underline"
                                             >
                                               <Github className="w-3 h-3" />
                                               @{profile.githubUsername}
                                             </a>
                                           )}
                                           {profile.githubUsername && profile.portfolioUrl && (
-                                            <span className="text-[#364150]" aria-hidden="true">
+                                            <span className="text-[#474D57]" aria-hidden="true">
                                               ·
                                             </span>
                                           )}
@@ -1812,7 +2021,7 @@ export function AdminDashboard({
                                               href={profile.portfolioUrl}
                                               target="_blank"
                                               rel="noopener noreferrer"
-                                              className="inline-flex items-center gap-1 text-[#CBD5E1] hover:text-[#A3E635] transition-colors truncate max-w-[160px]"
+                                              className="inline-flex items-center gap-1 text-[#B7BDC6] hover:text-[#F0B90B] transition-colors truncate max-w-[160px]"
                                             >
                                               <Globe className="w-3 h-3 shrink-0" />
                                               <span className="truncate">
@@ -1824,51 +2033,74 @@ export function AdminDashboard({
                                       )}
                                     </div>
                                   </td>
-                                  <td className="py-3 px-4 font-mono text-xs text-[#D1D5DB] tabular-nums whitespace-nowrap">
+                                  <td className="py-3 px-4 font-mono text-xs text-[#B7BDC6] tabular-nums whitespace-nowrap">
                                     {sub.passCode}
                                   </td>
                                   <td
                                     className="py-3 px-4 whitespace-nowrap"
                                     onClick={(e) => e.stopPropagation()}
                                   >
-                                    <div className="inline-flex items-center gap-3 text-xs">
-                                      <a
-                                        href={sub.githubUrl}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 text-[#D1D5DB] hover:text-[#A3E635] transition-colors"
-                                      >
-                                        <Github className="w-3.5 h-3.5" />
-                                        GitHub
-                                      </a>
-                                      <span className="text-[#364150]">/</span>
-                                      <a
-                                        href={sub.deployUrl}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 text-[#D1D5DB] hover:text-[#A3E635] transition-colors"
-                                      >
-                                        <Globe className="w-3.5 h-3.5" />
-                                        Deploy
-                                      </a>
+                                    <div className="inline-flex items-center gap-2.5 text-xs">
+                                      {sub.screenshotDataUrl && (
+                                        <button
+                                          type="button"
+                                          onClick={() => setInspectingId(sub.id)}
+                                          className="inline-flex items-center gap-1 text-[#F0B90B] hover:underline font-medium"
+                                        >
+                                          <ImageIcon className="w-3.5 h-3.5" />
+                                          Captura
+                                        </button>
+                                      )}
+                                      {sub.githubUrl && (
+                                        <a
+                                          href={sub.githubUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 text-[#B7BDC6] hover:text-[#F0B90B] transition-colors"
+                                        >
+                                          <Github className="w-3.5 h-3.5" />
+                                          GitHub
+                                        </a>
+                                      )}
+                                      {sub.deployUrl && (
+                                        <a
+                                          href={sub.deployUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 text-[#B7BDC6] hover:text-[#F0B90B] transition-colors"
+                                        >
+                                          <Globe className="w-3.5 h-3.5" />
+                                          Deploy
+                                        </a>
+                                      )}
                                     </div>
                                   </td>
                                   <td className="py-3 px-4 whitespace-nowrap">
-                                    <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${st.textClass}`}>
-                                      {sub.status === 'pending' && <Clock className="w-3.5 h-3.5" />}
-                                      {sub.status === 'changes_requested' && (
-                                        <AlertCircle className="w-3.5 h-3.5" />
+                                    <div className="space-y-0.5">
+                                      <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${st.textClass}`}>
+                                        {sub.status === 'pending' && <Clock className="w-3.5 h-3.5" />}
+                                        {sub.status === 'changes_requested' && (
+                                          <AlertCircle className="w-3.5 h-3.5" />
+                                        )}
+                                        {sub.status === 'approved' && (
+                                          <CheckCircle2 className="w-3.5 h-3.5" />
+                                        )}
+                                        {sub.status === 'merch_claimed' && (
+                                          <Gift className="w-3.5 h-3.5" />
+                                        )}
+                                        {st.shortLabel}
+                                      </span>
+                                      {sub.awardTier !== 'none' && (
+                                        <p className={`text-[11px] font-medium ${AWARD_TIER_META[sub.awardTier].textClass}`}>
+                                          {AWARD_TIER_META[sub.awardTier].shortLabel}
+                                          {sub.awardedItem
+                                            ? ` · ${formatAssignedReward(sub.awardedItem, sub.shirtSize, selectedEvent.merchName)}`
+                                            : ''}
+                                        </p>
                                       )}
-                                      {sub.status === 'approved' && (
-                                        <CheckCircle2 className="w-3.5 h-3.5" />
-                                      )}
-                                      {sub.status === 'merch_claimed' && (
-                                        <Gift className="w-3.5 h-3.5" />
-                                      )}
-                                      {st.shortLabel}
-                                    </span>
+                                    </div>
                                   </td>
-                                  <td className="py-3 px-4 text-right font-mono text-xs text-[#D1D5DB] tabular-nums whitespace-nowrap">
+                                  <td className="py-3 px-4 text-right font-mono text-xs text-[#B7BDC6] tabular-nums whitespace-nowrap">
                                     {sub.feedbackRating}/5
                                   </td>
                                   <td className="py-3 px-4 text-right whitespace-nowrap">
@@ -1881,7 +2113,7 @@ export function AdminDashboard({
                                             e.stopPropagation();
                                             void handleQuickApprove(sub);
                                           }}
-                                          className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[34px] rounded-lg bg-[#A3E635] text-[#090B0E] text-xs font-semibold hover:bg-[#bef264] transition-colors disabled:opacity-60"
+                                          className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[34px] rounded-lg bg-[#F0B90B] text-[#0B0E11] text-xs font-semibold hover:bg-[#FCD535] transition-colors disabled:opacity-60"
                                         >
                                           {quickApproveBusyId === sub.id ? (
                                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1897,7 +2129,7 @@ export function AdminDashboard({
                                           e.stopPropagation();
                                           setInspectingId(sub.id);
                                         }}
-                                        className="px-3 py-1.5 min-h-[34px] rounded-lg border border-[#242B35] text-xs font-medium text-[#F3F5F7] hover:border-[#A3E635] hover:text-[#A3E635] transition-colors"
+                                        className="px-3 py-1.5 min-h-[34px] rounded-lg border border-[#2B3139] text-xs font-medium text-[#EAECEF] hover:border-[#F0B90B] hover:text-[#F0B90B] transition-colors"
                                       >
                                         Revisar
                                       </button>
@@ -1914,18 +2146,39 @@ export function AdminDashboard({
                 </section>
               )}
 
+              {/* TAB 2.5: INTERNAL MERCH RAFFLE & STOCK */}
+              {activeTab === 'raffle' && (
+                <MerchRafflePanel
+                  event={selectedEvent}
+                  submissions={submissions}
+                  onGoToStandWithCode={(code) => {
+                    setStandQuery(code);
+                    setActiveTab('stand');
+                  }}
+                  onEditEvent={() => {
+                    setEditingEvent(selectedEvent);
+                    setShowEventModal(true);
+                  }}
+                />
+              )}
+
               {/* TAB 3: MERCH STAND VERIFIER */}
               {activeTab === 'stand' && (
                 <section className="space-y-5">
-                  <div className="bg-[#11151B] border border-[#242B35] rounded-2xl p-5 sm:p-6 space-y-4">
+                  <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-5 sm:p-6 space-y-4">
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                       <div>
-                        <h2 className="font-display text-xl font-bold text-[#F3F5F7]">
+                        <h2 className="font-display text-xl font-bold text-[#EAECEF]">
                           Verificador de pases en el stand
                         </h2>
-                        <p className="text-sm text-[#94A3B8] mt-1">
-                          Ingresa el código del pase digital (ej. <span className="font-mono text-[#F3F5F7]">POW-7X3K</span>) o busca por nombre para confirmar la entrega de{' '}
-                          <span className="text-[#F3F5F7] font-medium">{selectedEvent.merchName}</span>.
+                        <p className="text-sm text-[#848E9C] mt-1">
+                          Escanea el QR del asistente o ingresa el código (ej.{' '}
+                          <span className="font-mono text-[#EAECEF]">POW-7X3K</span>) para confirmar
+                          la entrega de{' '}
+                          <span className="text-[#EAECEF] font-medium">
+                            {selectedEvent.merchName}
+                          </span>
+                          .
                         </p>
                       </div>
 
@@ -1933,7 +2186,7 @@ export function AdminDashboard({
                         <button
                           type="button"
                           onClick={() => setShowPushModal(true)}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg border border-[#242B35] bg-[#090B0E] text-xs font-medium text-[#A3E635] hover:border-[#A3E635] transition-colors whitespace-nowrap shrink-0 self-start"
+                          className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg border border-[#2B3139] bg-[#0B0E11] text-xs font-medium text-[#F0B90B] hover:border-[#F0B90B] transition-colors whitespace-nowrap shrink-0 self-start"
                         >
                           <BellRing className="w-3.5 h-3.5" />
                           Push activas · Configurar
@@ -1948,7 +2201,7 @@ export function AdminDashboard({
                               void handleEnablePush();
                             }
                           }}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-lg bg-[#A3E635] text-[#090B0E] text-xs font-semibold hover:bg-[#bef264] transition-colors whitespace-nowrap shrink-0 self-start"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-lg bg-[#F0B90B] text-[#0B0E11] text-xs font-semibold hover:bg-[#FCD535] transition-colors whitespace-nowrap shrink-0 self-start"
                         >
                           <Bell className="w-3.5 h-3.5" />
                           Activar alertas push
@@ -1956,97 +2209,202 @@ export function AdminDashboard({
                       )}
                     </div>
 
-                    <div className="relative">
-                      <Search className="w-5 h-5 text-[#64748B] absolute left-4 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="search"
-                        value={standQuery}
-                        onChange={(e) => setStandQuery(e.target.value)}
-                        placeholder="Código de pase (POW-...) o nombre del asistente"
-                        className="w-full pl-12 pr-4 py-3.5 min-h-[52px] rounded-xl bg-[#090B0E] border border-[#242B35] text-base font-mono text-[#F3F5F7] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none"
-                      />
+                    {eventInventory?.hasItemizedStock && (
+                      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#0B0E11] border border-[#2B3139] text-xs">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[#B7BDC6] font-mono tabular-nums">
+                          <span>
+                            Poleras disponibles:{' '}
+                            <strong className="text-[#EAECEF]">
+                              {eventInventory.shirtRemaining}/{eventInventory.shirtTotal}
+                            </strong>
+                          </span>
+                          <span className="text-[#474D57]" aria-hidden="true">
+                            ·
+                          </span>
+                          <span>
+                            Bolsas disponibles:{' '}
+                            <strong className="text-[#EAECEF]">
+                              {eventInventory.bagRemaining}/{eventInventory.bagTotal}
+                            </strong>
+                          </span>
+                          {selectedEvent.raffleEnabled && (
+                            <>
+                              <span className="text-[#474D57]" aria-hidden="true">
+                                ·
+                              </span>
+                              <span>
+                                En lotería:{' '}
+                                <strong className="text-[#F0B90B]">
+                                  {eventInventory.rafflePoolCount}
+                                </strong>
+                              </span>
+                            </>
+                          )}
+                        </div>
+                        {selectedEvent.raffleEnabled && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('raffle')}
+                            className="inline-flex items-center gap-1.5 text-[#F0B90B] font-medium hover:underline whitespace-nowrap"
+                          >
+                            <Dices className="w-3.5 h-3.5" />
+                            Abrir Lotería Interna →
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                      <div className="relative flex-1">
+                        <Search className="w-5 h-5 text-[#5E6673] absolute left-4 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="search"
+                          value={standQuery}
+                          onChange={(e) => setStandQuery(e.target.value)}
+                          placeholder="Código de pase (POW-...) o nombre del asistente"
+                          className="w-full pl-12 pr-4 py-3.5 min-h-[52px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-base font-mono text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowQrScanner(true)}
+                        className="inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[52px] rounded-xl bg-[#F0B90B] text-[#0B0E11] text-sm font-semibold hover:bg-[#FCD535] transition-colors whitespace-nowrap shrink-0"
+                      >
+                        <Camera className="w-4 h-4" />
+                        Escanear QR
+                      </button>
                     </div>
                   </div>
 
                   {/* Stand Results */}
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between text-xs text-[#94A3B8] px-1">
+                    <div className="flex items-center justify-between text-xs text-[#848E9C] px-1">
                       <span>
                         {standQuery.trim()
                           ? 'Resultados de búsqueda'
-                          : 'Pases aprobados listos para retirar merch'}
+                          : 'Pases listos para retirar merch en el stand'}
                       </span>
                       <span className="font-mono tabular-nums">{standMatches.length}</span>
                     </div>
 
                     {standMatches.length === 0 ? (
-                      <div className="bg-[#11151B] border border-[#242B35] rounded-2xl p-8 text-center text-sm text-[#94A3B8]">
+                      <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-8 text-center text-sm text-[#848E9C]">
                         {standQuery.trim()
                           ? 'No se encontró ningún pase con ese código o nombre en este evento.'
-                          : 'No hay pases aprobados pendientes de retiro en este momento.'}
+                          : eventInventory && eventInventory.rafflePoolCount > 0
+                            ? 'No hay pases pendientes de retiro ahora. Sortea ganadores en la pestaña Lotería y Stock para habilitar nuevos canjes.'
+                            : 'No hay pases aprobados pendientes de retiro en este momento.'}
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {standMatches.map((sub) => {
                           const st = STATUS_META[sub.status];
                           const profile = profilesByUser[sub.userId];
+                          const claimable = isSubmissionStandClaimable(sub);
+                          const rewardText = formatAssignedReward(
+                            sub.awardedItem,
+                            sub.shirtSize,
+                            selectedEvent.merchName
+                          );
                           return (
                             <div
                               key={sub.id}
-                              className="bg-[#11151B] border border-[#242B35] rounded-2xl p-5 flex flex-col justify-between gap-4"
+                              className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-5 flex flex-col justify-between gap-4"
                             >
-                              <div className="flex items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                  <p className="font-mono text-lg font-bold text-[#F3F5F7] tabular-nums">
-                                    {sub.passCode}
-                                  </p>
-                                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
-                                    <p className="text-sm font-semibold text-[#F3F5F7] truncate">
-                                      {sub.userName}
+                              <div className="space-y-3">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <p className="font-mono text-lg font-bold text-[#EAECEF] tabular-nums">
+                                      {sub.passCode}
                                     </p>
-                                    {profile?.githubUsername && (
-                                      <span className="font-mono text-xs text-[#A3E635]">
-                                        @{profile.githubUsername}
-                                      </span>
-                                    )}
+                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                                      <p className="text-sm font-semibold text-[#EAECEF] truncate">
+                                        {sub.userName}
+                                      </p>
+                                      {profile?.githubUsername && (
+                                        <span className="font-mono text-xs text-[#F0B90B]">
+                                          @{profile.githubUsername}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="text-xs text-[#848E9C] truncate">{sub.userEmail}</p>
                                   </div>
-                                  <p className="text-xs text-[#94A3B8] truncate">{sub.userEmail}</p>
+                                  <span
+                                    className={`inline-flex items-center gap-1.5 text-xs font-semibold shrink-0 ${st.textClass}`}
+                                  >
+                                    {sub.status === 'approved' && (
+                                      <CheckCircle2 className="w-4 h-4" />
+                                    )}
+                                    {sub.status === 'merch_claimed' && (
+                                      <Gift className="w-4 h-4" />
+                                    )}
+                                    {sub.status === 'pending' && <Clock className="w-4 h-4" />}
+                                    {sub.status === 'changes_requested' && (
+                                      <AlertCircle className="w-4 h-4" />
+                                    )}
+                                    {st.shortLabel}
+                                  </span>
                                 </div>
-                                <span className={`inline-flex items-center gap-1.5 text-xs font-semibold shrink-0 ${st.textClass}`}>
-                                  {sub.status === 'approved' && <CheckCircle2 className="w-4 h-4" />}
-                                  {sub.status === 'merch_claimed' && <Gift className="w-4 h-4" />}
-                                  {sub.status === 'pending' && <Clock className="w-4 h-4" />}
-                                  {sub.status === 'changes_requested' && (
-                                    <AlertCircle className="w-4 h-4" />
-                                  )}
-                                  {st.shortLabel}
-                                </span>
+
+                                {(sub.awardTier !== 'none' || sub.awardedItem) && (
+                                  <div className="px-3 py-2 rounded-xl bg-[#0B0E11] border border-[#2B3139] flex items-center justify-between gap-2 text-xs">
+                                    <span
+                                      className={`inline-flex items-center gap-1.5 font-medium ${AWARD_TIER_META[sub.awardTier].textClass}`}
+                                    >
+                                      {sub.awardTier === 'speed_champion' && (
+                                        <Zap className="w-3.5 h-3.5" />
+                                      )}
+                                      {sub.awardTier === 'raffle_winner' && (
+                                        <Trophy className="w-3.5 h-3.5" />
+                                      )}
+                                      {sub.awardTier === 'raffle_pool' && (
+                                        <Dices className="w-3.5 h-3.5" />
+                                      )}
+                                      {AWARD_TIER_META[sub.awardTier].shortLabel}
+                                    </span>
+                                    <span className="font-medium text-[#EAECEF] truncate">
+                                      {sub.awardTier === 'raffle_pool'
+                                        ? 'Esperando sorteo'
+                                        : rewardText}
+                                    </span>
+                                  </div>
+                                )}
                               </div>
 
-                              <div className="pt-3 border-t border-[#242B35] flex items-center justify-between gap-3">
-                                {sub.status === 'approved' ? (
+                              <div className="pt-3 border-t border-[#2B3139] flex items-center justify-between gap-3">
+                                {claimable ? (
                                   <button
                                     type="button"
                                     disabled={standBusyId === sub.id}
                                     onClick={() => void handleQuickStandClaim(sub)}
-                                    className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#A3E635] text-[#090B0E] text-sm font-semibold hover:bg-[#bef264] transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+                                    className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F0B90B] text-[#0B0E11] text-sm font-semibold hover:bg-[#FCD535] transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
                                   >
                                     {standBusyId === sub.id ? (
                                       <Loader2 className="w-4 h-4 animate-spin" />
                                     ) : (
                                       <Gift className="w-4 h-4" />
                                     )}
-                                    Confirmar entrega de merch
+                                    Confirmar entrega ({rewardText})
+                                  </button>
+                                ) : sub.status === 'approved' && sub.awardTier === 'raffle_pool' ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setActiveTab('raffle')}
+                                    className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-[#F0B90B]/50 text-xs font-medium text-[#F0B90B] hover:bg-[#1E2329] transition-colors flex items-center justify-center gap-2"
+                                  >
+                                    <Dices className="w-4 h-4" />
+                                    En Lotería Interna · Ir al sorteo
                                   </button>
                                 ) : sub.status === 'merch_claimed' ? (
-                                  <p className="text-xs text-[#94A3B8]">
-                                    Ya retirada el {formatDateTime(sub.claimedAt)} · No entregar duplicado
+                                  <p className="text-xs text-[#848E9C]">
+                                    Ya retirada el {formatDateTime(sub.claimedAt)} · No entregar
+                                    duplicado
                                   </p>
                                 ) : (
                                   <button
                                     type="button"
                                     onClick={() => setInspectingId(sub.id)}
-                                    className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-[#242B35] text-xs font-medium text-[#F3F5F7] hover:border-[#A3E635] transition-colors"
+                                    className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-[#2B3139] text-xs font-medium text-[#EAECEF] hover:border-[#F0B90B] transition-colors"
                                   >
                                     Abrir revisión de avance
                                   </button>
@@ -2066,10 +2424,10 @@ export function AdminDashboard({
                 <section className="space-y-6">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                      <h2 className="font-display text-xl font-bold text-[#F3F5F7]">
+                      <h2 className="font-display text-xl font-bold text-[#EAECEF]">
                         Feedback de la jornada y exportación
                       </h2>
-                      <p className="text-sm text-[#94A3B8] mt-0.5">
+                      <p className="text-sm text-[#848E9C] mt-0.5">
                         Resumen de valoraciones recopiladas junto a cada Proof of Work.
                       </p>
                     </div>
@@ -2088,7 +2446,7 @@ export function AdminDashboard({
                           'success'
                         );
                       }}
-                      className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-[#A3E635] text-[#090B0E] text-sm font-semibold hover:bg-[#bef264] transition-colors whitespace-nowrap disabled:opacity-50"
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-[#F0B90B] text-[#0B0E11] text-sm font-semibold hover:bg-[#FCD535] transition-colors whitespace-nowrap disabled:opacity-50"
                     >
                       <FileSpreadsheet className="w-4 h-4" />
                       Exportar CSV ({submissions.length})
@@ -2096,16 +2454,16 @@ export function AdminDashboard({
                   </div>
 
                   {/* Rating Breakdown */}
-                  <div className="bg-[#11151B] border border-[#242B35] rounded-2xl p-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                  <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
                     <div className="md:col-span-4 space-y-1">
-                      <p className="text-xs text-[#94A3B8]">Promedio general</p>
+                      <p className="text-xs text-[#848E9C]">Promedio general</p>
                       <div className="flex items-baseline gap-2">
-                        <span className="font-mono text-4xl font-bold text-[#F3F5F7] tabular-nums">
+                        <span className="font-mono text-4xl font-bold text-[#EAECEF] tabular-nums">
                           {metrics.total > 0 ? metrics.avgRating.toFixed(1) : '—'}
                         </span>
-                        <span className="text-sm text-[#64748B] font-mono">/ 5.0</span>
+                        <span className="text-sm text-[#5E6673] font-mono">/ 5.0</span>
                       </div>
-                      <p className="text-xs text-[#94A3B8] tabular-nums">
+                      <p className="text-xs text-[#848E9C] tabular-nums">
                         Basado en {metrics.total} respuestas
                       </p>
                     </div>
@@ -2116,17 +2474,17 @@ export function AdminDashboard({
                         const pct = metrics.total > 0 ? (count / metrics.total) * 100 : 0;
                         return (
                           <div key={star} className="flex items-center gap-3 text-xs">
-                            <span className="w-8 font-mono text-[#D1D5DB] tabular-nums flex items-center gap-1">
+                            <span className="w-8 font-mono text-[#B7BDC6] tabular-nums flex items-center gap-1">
                               {star}
-                              <Star className="w-3 h-3 text-[#A3E635] fill-[#A3E635]" />
+                              <Star className="w-3 h-3 text-[#F0B90B] fill-[#F0B90B]" />
                             </span>
-                            <div className="flex-1 h-2 rounded-full bg-[#090B0E] overflow-hidden">
+                            <div className="flex-1 h-2 rounded-full bg-[#0B0E11] overflow-hidden">
                               <div
-                                className="h-full bg-[#A3E635] rounded-full transition-all duration-200"
+                                className="h-full bg-[#F0B90B] rounded-full transition-all duration-200"
                                 style={{ width: `${pct}%` }}
                               />
                             </div>
-                            <span className="w-8 text-right font-mono text-[#94A3B8] tabular-nums">
+                            <span className="w-8 text-right font-mono text-[#848E9C] tabular-nums">
                               {count}
                             </span>
                           </div>
@@ -2136,28 +2494,28 @@ export function AdminDashboard({
                   </div>
 
                   {/* Written Feedback Feed */}
-                  <div className="bg-[#11151B] border border-[#242B35] rounded-2xl divide-y divide-[#242B35]">
+                  <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl divide-y divide-[#2B3139]">
                     {submissions.length === 0 ? (
-                      <p className="p-8 text-center text-sm text-[#94A3B8]">
+                      <p className="p-8 text-center text-sm text-[#848E9C]">
                         Aún no hay respuestas de feedback registradas para este evento.
                       </p>
                     ) : (
                       submissions.map((sub) => (
                         <div key={sub.id} className="p-5 space-y-2">
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#94A3B8]">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#848E9C]">
                             <div className="flex items-center gap-2">
-                              <span className="font-medium text-[#F3F5F7]">{sub.userName}</span>
+                              <span className="font-medium text-[#EAECEF]">{sub.userName}</span>
                               <span aria-hidden="true">·</span>
                               <span className="font-mono tabular-nums">{sub.passCode}</span>
                               <span aria-hidden="true">·</span>
                               <span>{formatDateTime(sub.createdAt)}</span>
                             </div>
-                            <span className="inline-flex items-center gap-1 font-mono text-[#A3E635] tabular-nums">
-                              <Star className="w-3.5 h-3.5 fill-[#A3E635]" />
+                            <span className="inline-flex items-center gap-1 font-mono text-[#F0B90B] tabular-nums">
+                              <Star className="w-3.5 h-3.5 fill-[#F0B90B]" />
                               {sub.feedbackRating}/5
                             </span>
                           </div>
-                          <p className="text-sm text-[#D1D5DB] leading-relaxed">
+                          <p className="text-sm text-[#B7BDC6] leading-relaxed">
                             {sub.feedbackText}
                           </p>
                         </div>
@@ -2204,8 +2562,24 @@ export function AdminDashboard({
         <SubmissionInspectorDrawer
           submission={inspectingSubmission}
           event={selectedEvent}
+          eventSubmissions={submissions}
           profile={profilesByUser[inspectingSubmission.userId] ?? null}
           onClose={() => setInspectingId(null)}
+        />
+      )}
+
+      {showQrScanner && (
+        <StandQrScannerModal
+          onDetected={(result) => {
+            if (result.eventId && events.some((e) => e.slug === result.eventId)) {
+              setSelectedSlug(result.eventId);
+            }
+            setStandQuery(result.passCode);
+            setActiveTab('stand');
+            setShowQrScanner(false);
+            showToast(`Pase detectado: ${result.passCode}`, 'success');
+          }}
+          onClose={() => setShowQrScanner(false)}
         />
       )}
 

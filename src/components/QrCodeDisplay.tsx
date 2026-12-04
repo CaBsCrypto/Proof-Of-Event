@@ -23,7 +23,7 @@ export function QrCodeDisplay({
       margin: 2,
       errorCorrectionLevel: 'M',
       color: {
-        dark: '#090B0E',
+        dark: '#0B0E11',
         light: '#FFFFFF',
       },
     })
@@ -68,7 +68,7 @@ export async function downloadQrPng(value: string, filename: string): Promise<vo
     margin: 3,
     errorCorrectionLevel: 'H',
     color: {
-      dark: '#090B0E',
+      dark: '#0B0E11',
       light: '#FFFFFF',
     },
   });

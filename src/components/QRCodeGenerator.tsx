@@ -40,7 +40,7 @@ export function QRCodeGenerator({
       margin: 2,
       errorCorrectionLevel: 'H',
       color: {
-        dark: '#090B0E',
+        dark: '#0B0E11',
         light: '#FFFFFF',
       },
     })
@@ -75,7 +75,7 @@ export function QRCodeGenerator({
         margin: 3,
         errorCorrectionLevel: 'H',
         color: {
-          dark: '#090B0E',
+          dark: '#0B0E11',
           light: '#FFFFFF',
         },
       });
@@ -101,7 +101,7 @@ export function QRCodeGenerator({
         margin: 3,
         errorCorrectionLevel: 'H',
         color: {
-          dark: '#090B0E',
+          dark: '#0B0E11',
           light: '#FFFFFF',
         },
       });
@@ -123,14 +123,14 @@ export function QRCodeGenerator({
   };
 
   return (
-    <div className="bg-[#11151B] border border-[#242B35] rounded-2xl p-6 flex flex-col items-center justify-between text-center gap-5 h-full">
+    <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-6 flex flex-col items-center justify-between text-center gap-5 h-full">
       <div className="space-y-1">
-        <h2 className="font-display text-lg font-bold text-[#F3F5F7]">
+        <h2 className="font-display text-lg font-bold text-[#EAECEF]">
           Código QR del evento
         </h2>
-        <p className="text-xs text-[#94A3B8]">
+        <p className="text-xs text-[#848E9C]">
           Redirige directo al envío de tareas de{' '}
-          <span className="font-mono text-[#D1D5DB]">{slug}</span>
+          <span className="font-mono text-[#B7BDC6]">{slug}</span>
         </p>
       </div>
 
@@ -157,16 +157,16 @@ export function QRCodeGenerator({
 
       {/* Compact direct URL bar */}
       <div className="w-full flex items-center gap-1.5">
-        <code className="flex-1 px-3 py-2 rounded-lg bg-[#090B0E] border border-[#242B35] text-[11px] font-mono text-[#A3E635] truncate text-left">
+        <code className="flex-1 px-3 py-2 rounded-lg bg-[#0B0E11] border border-[#2B3139] text-[11px] font-mono text-[#F0B90B] truncate text-left">
           {targetUrl}
         </code>
         <button
           type="button"
           onClick={() => void handleCopyUrl()}
           aria-label="Copiar enlace del QR"
-          className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] rounded-lg bg-[#161B22] border border-[#242B35] text-[#D1D5DB] hover:border-[#A3E635] hover:text-[#A3E635] transition-colors shrink-0"
+          className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] rounded-lg bg-[#1E2329] border border-[#2B3139] text-[#B7BDC6] hover:border-[#F0B90B] hover:text-[#F0B90B] transition-colors shrink-0"
         >
-          {copied ? <Check className="w-3.5 h-3.5 text-[#A3E635]" /> : <Copy className="w-3.5 h-3.5" />}
+          {copied ? <Check className="w-3.5 h-3.5 text-[#F0B90B]" /> : <Copy className="w-3.5 h-3.5" />}
         </button>
       </div>
 
@@ -176,7 +176,7 @@ export function QRCodeGenerator({
           <button
             type="button"
             onClick={onOpenProjection}
-            className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#A3E635] text-[#090B0E] text-sm font-semibold hover:bg-[#bef264] transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
+            className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F0B90B] text-[#0B0E11] text-sm font-semibold hover:bg-[#FCD535] transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
           >
             <Maximize2 className="w-4 h-4" />
             Abrir Modo Proyección
@@ -188,7 +188,7 @@ export function QRCodeGenerator({
             type="button"
             disabled={downloading !== null}
             onClick={() => void handleDownloadPng()}
-            className="min-h-[42px] px-3 py-2 rounded-xl bg-[#161B22] border border-[#242B35] text-xs font-medium text-[#F3F5F7] hover:border-[#A3E635] transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-60"
+            className="min-h-[42px] px-3 py-2 rounded-xl bg-[#1E2329] border border-[#2B3139] text-xs font-medium text-[#EAECEF] hover:border-[#F0B90B] transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-60"
           >
             <Download className="w-3.5 h-3.5" />
             {downloading === 'png' ? 'Generando...' : 'PNG (1024px)'}
@@ -198,7 +198,7 @@ export function QRCodeGenerator({
             type="button"
             disabled={downloading !== null}
             onClick={() => void handleDownloadSvg()}
-            className="min-h-[42px] px-3 py-2 rounded-xl bg-[#161B22] border border-[#242B35] text-xs font-medium text-[#F3F5F7] hover:border-[#A3E635] transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-60"
+            className="min-h-[42px] px-3 py-2 rounded-xl bg-[#1E2329] border border-[#2B3139] text-xs font-medium text-[#EAECEF] hover:border-[#F0B90B] transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-60"
           >
             <FileCode2 className="w-3.5 h-3.5" />
             {downloading === 'svg' ? 'Generando...' : 'Vector SVG'}
@@ -209,7 +209,7 @@ export function QRCodeGenerator({
           <button
             type="button"
             onClick={onPreviewAttendee}
-            className="w-full pt-1 inline-flex items-center justify-center gap-1.5 text-xs font-medium text-[#94A3B8] hover:text-[#A3E635] transition-colors"
+            className="w-full pt-1 inline-flex items-center justify-center gap-1.5 text-xs font-medium text-[#848E9C] hover:text-[#F0B90B] transition-colors"
           >
             <ExternalLink className="w-3.5 h-3.5" />
             Abrir vista de envío de tareas

@@ -34,21 +34,21 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#090B0E] text-[#F3F5F7] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-[#11151B] border border-[#242B35] rounded-xl p-6 space-y-5">
-            <div className="flex items-center gap-3 text-[#EF4444]">
+        <div className="min-h-screen bg-[#0B0E11] text-[#EAECEF] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-[#181A20] border border-[#2B3139] rounded-xl p-6 space-y-5">
+            <div className="flex items-center gap-3 text-[#F6465D]">
               <AlertTriangle className="w-5 h-5 shrink-0" />
-              <h1 className="font-display text-lg font-semibold text-[#F3F5F7]">
+              <h1 className="font-display text-lg font-semibold text-[#EAECEF]">
                 Interrupción inesperada
               </h1>
             </div>
-            <p className="text-sm text-[#9CA3AF] leading-relaxed">
+            <p className="text-sm text-[#848E9C] leading-relaxed">
               {this.state.message}
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#A3E635] text-[#090B0E] text-sm font-semibold hover:bg-[#bef264] transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#F0B90B] text-[#0B0E11] text-sm font-semibold hover:bg-[#FCD535] transition-colors whitespace-nowrap"
             >
               <RefreshCw className="w-4 h-4" />
               Recargar aplicación

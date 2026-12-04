@@ -9,7 +9,7 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // Global Hardened Helpers
+    // Global Hardened Helpers (3-Role RBAC: Admin, Host de evento, Participante)
     // =========================================================================
 
     function incoming() {
@@ -55,11 +55,49 @@ service cloud.firestore {
         && request.auth.token.email.lower() == 'cabscryptocontacto@gmail.com';
     }
 
+    function hasStaffDoc() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/admins/$(normalizedEmailId()))
+        && get(/databases/$(database)/documents/admins/$(normalizedEmailId())).data.email == request.auth.token.email.lower();
+    }
+
+    function staffData() {
+      return get(/databases/$(database)/documents/admins/$(normalizedEmailId())).data;
+    }
+
+    // Tier 1: Full Administrator (bootstrap owner or /admins doc with role == 'admin' or legacy doc)
     function isAdmin() {
       return isBootstrapAdmin() || (
-        isVerifiedUser()
-        && exists(/databases/$(database)/documents/admins/$(normalizedEmailId()))
-        && get(/databases/$(database)/documents/admins/$(normalizedEmailId())).data.email == request.auth.token.email.lower()
+        hasStaffDoc()
+        && (!('role' in staffData()) || staffData().role == 'admin')
+      );
+    }
+
+    // Tier 2: Event Host (/admins doc with role == 'host')
+    function isHost() {
+      return hasStaffDoc()
+        && 'role' in staffData()
+        && staffData().role == 'host';
+    }
+
+    // Combined organizer staff (Admin or Event Host)
+    function isStaff() {
+      return isAdmin() || isHost();
+    }
+
+    // Event-scoped authorization: Admin can manage any event; Host can manage assigned events
+    // (or all events if assignedEventIds is empty) or any event they created.
+    function canManageEvent(eventId) {
+      return isAdmin() || (
+        isHost() && (
+          !('assignedEventIds' in staffData())
+          || staffData().assignedEventIds.size() == 0
+          || eventId in staffData().assignedEventIds
+          || (
+            exists(/databases/$(database)/documents/events/$(eventId))
+            && get(/databases/$(database)/documents/events/$(eventId)).data.createdBy == request.auth.uid
+          )
+        )
       );
     }
 
@@ -69,7 +107,10 @@ service cloud.firestore {
 
     function isValidAdminMember(data, adminId) {
       return data.keys().hasAll(['email', 'displayName', 'addedBy', 'addedByEmail', 'createdAt'])
-        && data.keys().hasOnly(['email', 'displayName', 'addedBy', 'addedByEmail', 'createdAt'])
+        && data.keys().hasOnly([
+          'email', 'displayName', 'role', 'assignedEventIds',
+          'addedBy', 'addedByEmail', 'createdAt'
+        ])
         && data.email is string
         && data.email.size() >= 5
         && data.email.size() <= 160
@@ -77,6 +118,18 @@ service cloud.firestore {
         && data.email.replace('[^a-z0-9\\-]', '_') == adminId
         && data.displayName is string
         && data.displayName.size() <= 100
+        && (!('role' in data) || data.role in ['admin', 'host'])
+        && (
+          !('assignedEventIds' in data)
+          || (
+            data.assignedEventIds is list
+            && data.assignedEventIds.size() <= 20
+            && (
+              data.assignedEventIds.size() == 0
+              || (data.assignedEventIds[0] is string && isValidSlug(data.assignedEventIds[0]))
+            )
+          )
+        )
         && data.addedBy is string
         && data.addedBy.size() >= 1
         && data.addedBy.size() <= 128
@@ -94,6 +147,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'slug', 'title', 'description', 'merchName', 'merchStock',
+          'shirtStock', 'bagStock', 'speedWinnersCount', 'raffleEnabled',
+          'requireScreenshot', 'requireGithub', 'requireDeploy',
           'eventDate', 'location', 'feedbackPrompt', 'status',
           'createdBy', 'createdAt', 'updatedAt'
         ])
@@ -111,6 +166,13 @@ service cloud.firestore {
         && data.merchStock is int
         && data.merchStock >= 0
         && data.merchStock <= 100000
+        && (!('shirtStock' in data) || (data.shirtStock is int && data.shirtStock >= 0 && data.shirtStock <= 10000))
+        && (!('bagStock' in data) || (data.bagStock is int && data.bagStock >= 0 && data.bagStock <= 10000))
+        && (!('speedWinnersCount' in data) || (data.speedWinnersCount is int && data.speedWinnersCount >= 0 && data.speedWinnersCount <= 100))
+        && (!('raffleEnabled' in data) || data.raffleEnabled is bool)
+        && (!('requireScreenshot' in data) || data.requireScreenshot is bool)
+        && (!('requireGithub' in data) || data.requireGithub is bool)
+        && (!('requireDeploy' in data) || data.requireDeploy is bool)
         && data.eventDate is string
         && data.eventDate.size() <= 60
         && data.location is string
@@ -136,7 +198,9 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'eventId', 'eventTitle', 'merchName',
           'userId', 'userName', 'userEmail', 'userPhoto',
-          'githubUrl', 'deployUrl', 'feedbackRating', 'feedbackText', 'notes',
+          'githubUrl', 'deployUrl', 'screenshotDataUrl',
+          'feedbackRating', 'feedbackText', 'notes',
+          'merchPreference', 'shirtSize', 'awardTier', 'awardedItem', 'awardRank',
           'passCode', 'status', 'adminNote', 'reviewedBy',
           'createdAt', 'updatedAt', 'reviewedAt', 'claimedAt'
         ])
@@ -159,13 +223,33 @@ service cloud.firestore {
         && data.userPhoto is string
         && data.userPhoto.size() <= 500
         && data.githubUrl is string
-        && data.githubUrl.size() >= 12
         && data.githubUrl.size() <= 300
-        && data.githubUrl.matches('^https://(www\\.)?github\\.com/[A-Za-z0-9_.\\-]+(/[A-Za-z0-9_./?=&%#\\-]*)?$')
+        && (
+          data.githubUrl == ''
+          || data.githubUrl.matches('^https://(www\\.)?github\\.com/[A-Za-z0-9_.-]+(/[A-Za-z0-9_./\\-?=&%#]*)?$')
+        )
         && data.deployUrl is string
-        && data.deployUrl.size() >= 10
         && data.deployUrl.size() <= 300
-        && data.deployUrl.matches('^https?://[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}(/.*)?$')
+        && (
+          data.deployUrl == ''
+          || data.deployUrl.matches('^https?://[A-Za-z0-9.-]+\\.[A-Za-z]{2,}(/.*)?$')
+        )
+        && (
+          !('screenshotDataUrl' in data)
+          || (
+            data.screenshotDataUrl is string
+            && data.screenshotDataUrl.size() <= 450000
+            && (
+              data.screenshotDataUrl == ''
+              || data.screenshotDataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+            )
+          )
+        )
+        && (
+          data.githubUrl != ''
+          || data.deployUrl != ''
+          || ('screenshotDataUrl' in data && data.screenshotDataUrl != '')
+        )
         && data.feedbackRating is int
         && data.feedbackRating >= 1
         && data.feedbackRating <= 5
@@ -174,6 +258,11 @@ service cloud.firestore {
         && data.feedbackText.size() <= 1500
         && data.notes is string
         && data.notes.size() <= 1000
+        && (!('merchPreference' in data) || data.merchPreference in ['', 'polera', 'bolsa'])
+        && (!('shirtSize' in data) || data.shirtSize in ['', 'S', 'M', 'L', 'XL'])
+        && (!('awardTier' in data) || data.awardTier in ['none', 'speed_champion', 'raffle_pool', 'raffle_winner'])
+        && (!('awardedItem' in data) || data.awardedItem in ['', 'polera', 'bolsa'])
+        && (!('awardRank' in data) || (data.awardRank is int && data.awardRank >= 0 && data.awardRank <= 100000))
         && data.passCode is string
         && data.passCode.size() >= 8
         && data.passCode.size() <= 12
@@ -191,14 +280,12 @@ service cloud.firestore {
 
     function isValidRanking(data, userId) {
       return data.keys().hasAll([
-          'userId', 'userName', 'userPhoto',
-          'approvedCount', 'claimedCount', 'approvedEventIds',
-          'lastEventTitle', 'isPublic', 'lastApprovedAt', 'updatedAt'
+          'userId', 'userName', 'userPhoto', 'approvedCount', 'claimedCount',
+          'approvedEventIds', 'lastEventTitle', 'isPublic', 'lastApprovedAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'userId', 'userName', 'userPhoto',
-          'approvedCount', 'claimedCount', 'approvedEventIds',
-          'lastEventTitle', 'isPublic', 'lastApprovedAt', 'updatedAt'
+          'userId', 'userName', 'userPhoto', 'approvedCount', 'claimedCount',
+          'approvedEventIds', 'lastEventTitle', 'isPublic', 'lastApprovedAt', 'updatedAt'
         ])
         && isValidId(data.userId)
         && data.userId == userId
@@ -209,7 +296,7 @@ service cloud.firestore {
         && data.userPhoto.size() <= 500
         && data.approvedCount is int
         && data.approvedCount >= 1
-        && data.approvedCount <= 10000
+        && data.approvedCount <= 1000
         && data.claimedCount is int
         && data.claimedCount >= 0
         && data.claimedCount <= data.approvedCount
@@ -259,17 +346,61 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidCertificate(data, passCode) {
+      return data.keys().hasAll([
+          'passCode', 'eventId', 'eventTitle', 'participantName', 'merchName',
+          'awardTier', 'awardedItem', 'awardRank', 'githubUrl',
+          'eventDate', 'location', 'isPublic', 'issuedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'passCode', 'eventId', 'eventTitle', 'participantName', 'merchName',
+          'awardTier', 'awardedItem', 'awardRank', 'githubUrl',
+          'eventDate', 'location', 'isPublic', 'issuedAt', 'updatedAt'
+        ])
+        && data.passCode is string
+        && data.passCode == passCode
+        && data.passCode.size() >= 8
+        && data.passCode.size() <= 12
+        && data.passCode.matches('^POW-[A-Z0-9]{4,8}$')
+        && isValidSlug(data.eventId)
+        && data.eventTitle is string
+        && data.eventTitle.size() >= 1
+        && data.eventTitle.size() <= 120
+        && data.participantName is string
+        && data.participantName.size() >= 1
+        && data.participantName.size() <= 100
+        && data.merchName is string
+        && data.merchName.size() >= 1
+        && data.merchName.size() <= 120
+        && data.awardTier in ['none', 'speed_champion', 'raffle_pool', 'raffle_winner']
+        && data.awardedItem in ['', 'polera', 'bolsa']
+        && data.awardRank is int
+        && data.awardRank >= 0
+        && data.awardRank <= 100000
+        && data.githubUrl is string
+        && data.githubUrl.size() <= 300
+        && data.eventDate is string
+        && data.eventDate.size() <= 60
+        && data.location is string
+        && data.location.size() <= 120
+        && data.isPublic is bool
+        && data.isPublic == true
+        && data.issuedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // =========================================================================
-    // Collection: /admins/{adminId}
+    // Collection: /admins/{adminId} (Staff roster: Admins & Event Hosts)
     // =========================================================================
     match /admins/{adminId} {
-      // PII isolated: user may only check their own normalized email doc; admins may read all
+      // PII isolated: user may only check their own normalized email doc; full admins may read all
       allow get: if isValidId(adminId)
         && isVerifiedUser()
         && (adminId == normalizedEmailId() || isAdmin());
 
       allow list: if isAdmin();
 
+      // Strictly Admin-only: Hosts cannot add or escalate roles
       allow create: if isVerifiedUser()
         && isValidId(adminId)
         && isValidAdminMember(incoming(), adminId)
@@ -278,7 +409,18 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && isAdmin();
 
-      allow update: if false;
+      // Admin may update role, displayName, or assignedEventIds while keeping identity fields immutable
+      allow update: if isVerifiedUser()
+        && isValidId(adminId)
+        && isValidAdminMember(incoming(), adminId)
+        && incoming().email == existing().email
+        && incoming().addedBy == existing().addedBy
+        && incoming().addedByEmail == existing().addedByEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'role', 'displayName', 'assignedEventIds'
+        ])
+        && isAdmin();
 
       allow delete: if isVerifiedUser()
         && isValidId(adminId)
@@ -292,17 +434,19 @@ service cloud.firestore {
       // Publicly readable by slug (no PII stored) so QR attendees see instructions before login
       allow get: if isValidId(eventId);
 
-      // List restricted to active events for public/attendees, or all events for admins
-      allow list: if resource.data.status == 'active' || isAdmin();
+      // List restricted to active events for public/participants, or all events for staff (admin/host)
+      allow list: if resource.data.status == 'active' || isStaff();
 
+      // Both Admins and Event Hosts can create events
       allow create: if isVerifiedUser()
         && isValidId(eventId)
         && isValidEvent(incoming(), eventId)
         && incoming().createdBy == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && isAdmin();
+        && isStaff();
 
+      // Admins can edit any event; Event Hosts can edit events they created or are assigned to
       allow update: if isVerifiedUser()
         && isValidId(eventId)
         && isValidEvent(incoming(), eventId)
@@ -311,10 +455,16 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'title', 'description', 'merchName', 'merchStock',
+          'shirtStock', 'bagStock', 'speedWinnersCount', 'raffleEnabled',
+          'requireScreenshot', 'requireGithub', 'requireDeploy',
           'eventDate', 'location', 'feedbackPrompt', 'status', 'updatedAt'
         ])
-        && isAdmin();
+        && (
+          isAdmin()
+          || (isHost() && (existing().createdBy == request.auth.uid || canManageEvent(eventId)))
+        );
 
+      // Destructive delete strictly Admin-only
       allow delete: if isVerifiedUser()
         && isValidId(eventId)
         && isAdmin();
@@ -324,18 +474,18 @@ service cloud.firestore {
     // Collection: /submissions/{submissionId}
     // =========================================================================
     match /submissions/{submissionId} {
-      // PII isolated: strictly owner (or checking own non-existent deterministic ID) or verified admin
+      // PII isolated: strictly participant owner (or checking own non-existent deterministic ID) or staff
       allow get: if isValidId(submissionId)
         && isSignedIn()
         && (
           (resource == null && submissionId.matches('^[a-z0-9\\-]+__' + request.auth.uid + '$'))
           || (resource != null && existing().userId == request.auth.uid)
-          || isAdmin()
+          || isStaff()
         );
 
-      // Secure list query: strictly own records or verified admin
+      // Secure list query: strictly own records or verified staff (Admin/Host)
       allow list: if isSignedIn()
-        && (resource.data.userId == request.auth.uid || isAdmin());
+        && (resource.data.userId == request.auth.uid || isStaff());
 
       allow create: if isVerifiedUser()
         && isValidId(submissionId)
@@ -348,6 +498,9 @@ service cloud.firestore {
         && incoming().reviewedBy == ''
         && incoming().reviewedAt == null
         && incoming().claimedAt == null
+        && (!('awardTier' in incoming()) || incoming().awardTier == 'none')
+        && (!('awardedItem' in incoming()) || incoming().awardedItem == '')
+        && (!('awardRank' in incoming()) || incoming().awardRank == 0)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && exists(/databases/$(database)/documents/events/$(incoming().eventId))
@@ -365,44 +518,47 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Tier 2: Attendee edits / resubmits evidence while pending or changes_requested
+          // Tier 3 (Participante): edits / resubmits evidence while pending or changes_requested
           (
             existing().userId == request.auth.uid
             && existing().status in ['pending', 'changes_requested']
             && incoming().status == 'pending'
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'userName', 'userPhoto', 'githubUrl', 'deployUrl',
-              'feedbackRating', 'feedbackText', 'notes', 'status', 'updatedAt'
+              'userName', 'userPhoto', 'githubUrl', 'deployUrl', 'screenshotDataUrl',
+              'feedbackRating', 'feedbackText', 'notes',
+              'merchPreference', 'shirtSize', 'status', 'updatedAt'
             ])
           )
           ||
-          // Tier 1: Admin reviews (approve, request changes, or reset to pending)
+          // Tier 1/2 (Admin or assigned Event Host): reviews, waitlist/raffle extra draw, or item assignment
           (
-            isAdmin()
+            canManageEvent(existing().eventId)
             && existing().status != 'merch_claimed'
             && incoming().status in ['pending', 'approved', 'changes_requested']
             && incoming().reviewedBy == request.auth.token.email.lower()
             && incoming().reviewedAt == request.time
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'status', 'adminNote', 'reviewedBy', 'reviewedAt', 'updatedAt'
+              'status', 'adminNote', 'reviewedBy', 'reviewedAt', 'updatedAt',
+              'awardTier', 'awardedItem', 'awardRank'
             ])
           )
           ||
-          // Tier 1: Admin confirms merch delivery at stand (approved -> merch_claimed)
+          // Tier 1/2 (Admin or assigned Event Host): confirms merch delivery at stand (approved -> merch_claimed)
           (
-            isAdmin()
+            canManageEvent(existing().eventId)
             && existing().status == 'approved'
             && incoming().status == 'merch_claimed'
             && incoming().reviewedBy == request.auth.token.email.lower()
             && incoming().claimedAt == request.time
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'status', 'adminNote', 'reviewedBy', 'claimedAt', 'updatedAt'
+              'status', 'adminNote', 'reviewedBy', 'claimedAt', 'updatedAt',
+              'awardedItem'
             ])
           )
           ||
-          // Tier 1: Admin override to undo an accidental merch claim (merch_claimed -> approved)
+          // Tier 1/2 (Admin or assigned Event Host): undo an accidental merch claim (merch_claimed -> approved)
           (
-            isAdmin()
+            canManageEvent(existing().eventId)
             && existing().status == 'merch_claimed'
             && incoming().status == 'approved'
             && incoming().reviewedBy == request.auth.token.email.lower()
@@ -413,6 +569,7 @@ service cloud.firestore {
           )
         );
 
+      // Destructive delete strictly Admin-only
       allow delete: if isVerifiedUser()
         && isValidId(submissionId)
         && isAdmin();
@@ -424,18 +581,18 @@ service cloud.firestore {
     match /rankings/{userId} {
       // Publicly readable PII-free leaderboard entries
       allow get: if isValidId(userId)
-        && (resource == null || existing().isPublic == true || isAdmin());
+        && (resource == null || existing().isPublic == true || isStaff());
 
       // Secure list query: explicitly enforces resource.data.isPublic == true
-      allow list: if resource.data.isPublic == true || isAdmin();
+      allow list: if resource.data.isPublic == true || isStaff();
 
-      // Strictly admin-managed aggregates derived from verified approvals
+      // Managed by verified staff (Admin/Host) derived from verified approvals
       allow create: if isVerifiedUser()
         && isValidId(userId)
         && isValidRanking(incoming(), userId)
         && incoming().lastApprovedAt == request.time
         && incoming().updatedAt == request.time
-        && isAdmin();
+        && isStaff();
 
       allow update: if isVerifiedUser()
         && isValidId(userId)
@@ -447,28 +604,28 @@ service cloud.firestore {
           'userName', 'userPhoto', 'approvedCount', 'claimedCount',
           'approvedEventIds', 'lastEventTitle', 'lastApprovedAt', 'updatedAt'
         ])
-        && isAdmin();
+        && isStaff();
 
       allow delete: if isVerifiedUser()
         && isValidId(userId)
-        && isAdmin();
+        && isStaff();
     }
 
     // =========================================================================
     // Collection: /profiles/{userId}
     // =========================================================================
     match /profiles/{userId} {
-      // Strictly owner (or checking own non-existent profile doc) or verified admin
+      // Strictly owner (or checking own non-existent profile doc) or verified staff
       allow get: if isValidId(userId)
         && isSignedIn()
         && (
           (resource == null && userId == request.auth.uid)
           || (resource != null && existing().userId == request.auth.uid)
-          || isAdmin()
+          || isStaff()
         );
 
-      // List strictly restricted to verified admins for enriching submission reviews
-      allow list: if isAdmin();
+      // List strictly restricted to verified staff for enriching submission reviews
+      allow list: if isStaff();
 
       allow create: if isVerifiedUser()
         && isValidId(userId)
@@ -493,6 +650,37 @@ service cloud.firestore {
       allow delete: if isVerifiedUser()
         && isValidId(userId)
         && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // =========================================================================
+    // Collection: /certificates/{passCode}
+    // =========================================================================
+    match /certificates/{passCode} {
+      // Publicly verifiable by passCode (PII-free: no email stored)
+      allow get: if isValidId(passCode)
+        && (resource == null || existing().isPublic == true || isStaff());
+
+      // Prevent scraping; staff may list if needed
+      allow list: if isStaff();
+
+      allow create: if isVerifiedUser()
+        && isValidId(passCode)
+        && isValidCertificate(incoming(), passCode)
+        && incoming().updatedAt == request.time
+        && isStaff();
+
+      allow update: if isVerifiedUser()
+        && isValidId(passCode)
+        && isValidCertificate(incoming(), passCode)
+        && incoming().passCode == existing().passCode
+        && incoming().eventId == existing().eventId
+        && incoming().isPublic == existing().isPublic
+        && incoming().updatedAt == request.time
+        && isStaff();
+
+      allow delete: if isVerifiedUser()
+        && isValidId(passCode)
+        && isStaff();
     }
   }
 }

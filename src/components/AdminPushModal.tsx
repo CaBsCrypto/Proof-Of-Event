@@ -80,11 +80,11 @@ export function AdminPushModal({
           : 'Sin activar todavía';
 
   const statusColor = !support.supported
-    ? 'text-[#94A3B8]'
+    ? 'text-[#848E9C]'
     : support.permission === 'denied'
       ? 'text-[#FCA5A5]'
       : isActive
-        ? 'text-[#A3E635]'
+        ? 'text-[#F0B90B]'
         : 'text-[#F59E0B]';
 
   return (
@@ -97,14 +97,14 @@ export function AdminPushModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-lg bg-[#11151B] border border-[#242B35] rounded-2xl overflow-hidden shadow-2xl">
+      <div className="w-full max-w-lg bg-[#181A20] border border-[#2B3139] rounded-2xl overflow-hidden shadow-2xl">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#242B35] flex items-center justify-between gap-4">
+        <div className="px-6 py-4 border-b border-[#2B3139] flex items-center justify-between gap-4">
           <div className="min-w-0">
-            <h2 className="font-display text-lg font-bold text-[#F3F5F7]">
+            <h2 className="font-display text-lg font-bold text-[#EAECEF]">
               Notificaciones push del stand
             </h2>
-            <p className="text-xs text-[#94A3B8] mt-0.5">
+            <p className="text-xs text-[#848E9C] mt-0.5">
               Recibe avisos inmediatos en tu equipo cuando un asistente complete sus tareas.
             </p>
           </div>
@@ -112,7 +112,7 @@ export function AdminPushModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar configuración de notificaciones"
-            className="p-2 min-h-[40px] min-w-[40px] rounded-lg text-[#94A3B8] hover:text-[#F3F5F7] hover:bg-[#161B22] transition-colors flex items-center justify-center shrink-0"
+            className="p-2 min-h-[40px] min-w-[40px] rounded-lg text-[#848E9C] hover:text-[#EAECEF] hover:bg-[#1E2329] transition-colors flex items-center justify-center shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -121,9 +121,9 @@ export function AdminPushModal({
         {/* Body */}
         <div className="p-6 space-y-5">
           {/* Status Row + Primary Action */}
-          <div className="p-4 rounded-xl bg-[#090B0E] border border-[#242B35] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="p-4 rounded-xl bg-[#0B0E11] border border-[#2B3139] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1 min-w-0">
-              <p className="text-xs text-[#94A3B8]">Estado en este navegador</p>
+              <p className="text-xs text-[#848E9C]">Estado en este navegador</p>
               <p className={`text-sm font-semibold flex items-center gap-2 ${statusColor}`}>
                 {isActive ? (
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -143,8 +143,8 @@ export function AdminPushModal({
                 onClick={() => void handleTogglePrimary()}
                 className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 ${
                   isActive
-                    ? 'border border-[#242B35] bg-[#161B22] text-[#D1D5DB] hover:border-[#EF4444] hover:text-[#FCA5A5]'
-                    : 'bg-[#A3E635] text-[#090B0E] hover:bg-[#bef264]'
+                    ? 'border border-[#2B3139] bg-[#1E2329] text-[#B7BDC6] hover:border-[#F6465D] hover:text-[#FCA5A5]'
+                    : 'bg-[#F0B90B] text-[#0B0E11] hover:bg-[#FCD535]'
                 }`}
               >
                 {requesting ? (
@@ -161,7 +161,7 @@ export function AdminPushModal({
 
           {/* Denied / Iframe Contextual Guidance */}
           {support.permission === 'denied' && (
-            <div className="p-3.5 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/30 flex items-start gap-2.5 text-xs text-[#FCA5A5] leading-relaxed">
+            <div className="p-3.5 rounded-xl bg-[#F6465D]/10 border border-[#F6465D]/30 flex items-start gap-2.5 text-xs text-[#FCA5A5] leading-relaxed">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <p>
                 El navegador tiene bloqueadas las notificaciones para este sitio. Habilítalas desde
@@ -174,7 +174,7 @@ export function AdminPushModal({
           )}
 
           {support.permission !== 'denied' && support.inIframe && !isActive && (
-            <p className="text-xs text-[#94A3B8] leading-relaxed">
+            <p className="text-xs text-[#848E9C] leading-relaxed">
               Nota: algunos navegadores restringen el permiso de notificaciones push dentro de
               vistas embebidas. Si el aviso del navegador no aparece, abre el panel en una pestaña
               propia.
@@ -183,16 +183,16 @@ export function AdminPushModal({
 
           {/* Trigger Preferences */}
           <div className="space-y-3 pt-1">
-            <p className="text-xs font-semibold text-[#94A3B8]">
+            <p className="text-xs font-semibold text-[#848E9C]">
               Cuándo enviar notificación push
             </p>
 
-            <label className="flex items-start justify-between gap-4 p-3.5 rounded-xl bg-[#0C0F14] border border-[#242B35] cursor-pointer hover:border-[#364150] transition-colors">
+            <label className="flex items-start justify-between gap-4 p-3.5 rounded-xl bg-[#12151A] border border-[#2B3139] cursor-pointer hover:border-[#474D57] transition-colors">
               <div className="space-y-0.5">
-                <p className="text-sm font-medium text-[#F3F5F7]">
+                <p className="text-sm font-medium text-[#EAECEF]">
                   Tareas aprobadas · listo para entregar merch
                 </p>
-                <p className="text-xs text-[#94A3B8] leading-relaxed">
+                <p className="text-xs text-[#848E9C] leading-relaxed">
                   Avisa al instante con nombre y código de pase para abrir el stand y entregar el
                   merch sin demoras.
                 </p>
@@ -203,16 +203,16 @@ export function AdminPushModal({
                 onChange={(e) =>
                   onUpdatePrefs({ notifyOnReadyForMerch: e.target.checked })
                 }
-                className="mt-1 h-4 w-4 accent-[#A3E635] rounded cursor-pointer shrink-0"
+                className="mt-1 h-4 w-4 accent-[#F0B90B] rounded cursor-pointer shrink-0"
               />
             </label>
 
-            <label className="flex items-start justify-between gap-4 p-3.5 rounded-xl bg-[#0C0F14] border border-[#242B35] cursor-pointer hover:border-[#364150] transition-colors">
+            <label className="flex items-start justify-between gap-4 p-3.5 rounded-xl bg-[#12151A] border border-[#2B3139] cursor-pointer hover:border-[#474D57] transition-colors">
               <div className="space-y-0.5">
-                <p className="text-sm font-medium text-[#F3F5F7]">
+                <p className="text-sm font-medium text-[#EAECEF]">
                   Nuevo envío de tareas completadas
                 </p>
-                <p className="text-xs text-[#94A3B8] leading-relaxed">
+                <p className="text-xs text-[#848E9C] leading-relaxed">
                   Avisa cuando un asistente sube su repositorio, deploy y feedback para que puedas
                   aprobarlo de inmediato.
                 </p>
@@ -223,17 +223,17 @@ export function AdminPushModal({
                 onChange={(e) =>
                   onUpdatePrefs({ notifyOnNewSubmission: e.target.checked })
                 }
-                className="mt-1 h-4 w-4 accent-[#A3E635] rounded cursor-pointer shrink-0"
+                className="mt-1 h-4 w-4 accent-[#F0B90B] rounded cursor-pointer shrink-0"
               />
             </label>
 
-            <label className="flex items-start justify-between gap-4 p-3.5 rounded-xl bg-[#0C0F14] border border-[#242B35] cursor-pointer hover:border-[#364150] transition-colors">
+            <label className="flex items-start justify-between gap-4 p-3.5 rounded-xl bg-[#12151A] border border-[#2B3139] cursor-pointer hover:border-[#474D57] transition-colors">
               <div className="space-y-0.5">
-                <p className="text-sm font-medium text-[#F3F5F7] flex items-center gap-1.5">
-                  <Volume2 className="w-4 h-4 text-[#94A3B8]" />
+                <p className="text-sm font-medium text-[#EAECEF] flex items-center gap-1.5">
+                  <Volume2 className="w-4 h-4 text-[#848E9C]" />
                   Aviso sonoro en el stand
                 </p>
-                <p className="text-xs text-[#94A3B8] leading-relaxed">
+                <p className="text-xs text-[#848E9C] leading-relaxed">
                   Reproduce un tono breve cuando llega una alerta de tareas completadas o merch
                   lista.
                 </p>
@@ -242,19 +242,19 @@ export function AdminPushModal({
                 type="checkbox"
                 checked={prefs.soundEnabled}
                 onChange={(e) => onUpdatePrefs({ soundEnabled: e.target.checked })}
-                className="mt-1 h-4 w-4 accent-[#A3E635] rounded cursor-pointer shrink-0"
+                className="mt-1 h-4 w-4 accent-[#F0B90B] rounded cursor-pointer shrink-0"
               />
             </label>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-[#242B35] bg-[#090B0E] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-6 py-4 border-t border-[#2B3139] bg-[#0B0E11] flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             disabled={!isActive || testing}
             onClick={() => void handleTest()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl border border-[#242B35] bg-[#161B22] text-xs font-medium text-[#F3F5F7] hover:border-[#A3E635] hover:text-[#A3E635] transition-colors whitespace-nowrap disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl border border-[#2B3139] bg-[#1E2329] text-xs font-medium text-[#EAECEF] hover:border-[#F0B90B] hover:text-[#F0B90B] transition-colors whitespace-nowrap disabled:opacity-40"
           >
             {testing ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -267,7 +267,7 @@ export function AdminPushModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 min-h-[40px] rounded-xl border border-[#242B35] text-xs font-medium text-[#D1D5DB] hover:text-[#F3F5F7] hover:border-[#364150] transition-colors whitespace-nowrap"
+            className="px-4 py-2 min-h-[40px] rounded-xl border border-[#2B3139] text-xs font-medium text-[#B7BDC6] hover:text-[#EAECEF] hover:border-[#474D57] transition-colors whitespace-nowrap"
           >
             Listo
           </button>

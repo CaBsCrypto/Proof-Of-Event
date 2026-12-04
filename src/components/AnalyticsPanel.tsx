@@ -52,31 +52,31 @@ function SubmissionsTooltip({
   if (!row) return null;
 
   return (
-    <div className="bg-[#161B22] border border-[#2D3643] rounded-xl px-3.5 py-3 shadow-xl text-xs space-y-2 min-w-[210px]">
+    <div className="bg-[#1E2329] border border-[#3B424D] rounded-xl px-3.5 py-3 shadow-xl text-xs space-y-2 min-w-[210px]">
       <div>
-        <p className="font-display font-semibold text-[#F3F5F7] text-sm">{row.title}</p>
-        <p className="font-mono text-[11px] text-[#94A3B8]">{row.slug}</p>
+        <p className="font-display font-semibold text-[#EAECEF] text-sm">{row.title}</p>
+        <p className="font-mono text-[11px] text-[#848E9C]">{row.slug}</p>
       </div>
-      <div className="space-y-1 pt-1.5 border-t border-[#242B35] font-mono tabular-nums">
+      <div className="space-y-1 pt-1.5 border-t border-[#2B3139] font-mono tabular-nums">
         <div className="flex items-center justify-between gap-4">
-          <span className="text-[#94A3B8]">Envíos totales</span>
-          <span className="font-semibold text-[#F3F5F7]">{row.total}</span>
+          <span className="text-[#848E9C]">Envíos totales</span>
+          <span className="font-semibold text-[#EAECEF]">{row.total}</span>
         </div>
         <div className="flex items-center justify-between gap-4">
-          <span className="text-[#22C55E]">Merch entregada</span>
-          <span className="text-[#F3F5F7]">{row.claimed}</span>
+          <span className="text-[#0ECB81]">Merch entregada</span>
+          <span className="text-[#EAECEF]">{row.claimed}</span>
         </div>
         <div className="flex items-center justify-between gap-4">
-          <span className="text-[#A3E635]">Aprobados por retirar</span>
-          <span className="text-[#F3F5F7]">{row.approvedReady}</span>
+          <span className="text-[#F0B90B]">Aprobados por retirar</span>
+          <span className="text-[#EAECEF]">{row.approvedReady}</span>
         </div>
         <div className="flex items-center justify-between gap-4">
           <span className="text-[#F59E0B]">Pendientes</span>
-          <span className="text-[#F3F5F7]">{row.pending}</span>
+          <span className="text-[#EAECEF]">{row.pending}</span>
         </div>
         <div className="flex items-center justify-between gap-4">
-          <span className="text-[#EF4444]">Requiere ajustes</span>
-          <span className="text-[#F3F5F7]">{row.changesRequested}</span>
+          <span className="text-[#F6465D]">Requiere ajustes</span>
+          <span className="text-[#EAECEF]">{row.changesRequested}</span>
         </div>
       </div>
     </div>
@@ -95,32 +95,32 @@ function CompletionRateTooltip({
   if (!row) return null;
 
   return (
-    <div className="bg-[#161B22] border border-[#2D3643] rounded-xl px-3.5 py-3 shadow-xl text-xs space-y-2 min-w-[225px]">
+    <div className="bg-[#1E2329] border border-[#3B424D] rounded-xl px-3.5 py-3 shadow-xl text-xs space-y-2 min-w-[225px]">
       <div>
-        <p className="font-display font-semibold text-[#F3F5F7] text-sm">{row.title}</p>
-        <p className="font-mono text-[11px] text-[#94A3B8]">{row.slug}</p>
+        <p className="font-display font-semibold text-[#EAECEF] text-sm">{row.title}</p>
+        <p className="font-mono text-[11px] text-[#848E9C]">{row.slug}</p>
       </div>
-      <div className="space-y-1 pt-1.5 border-t border-[#242B35] font-mono tabular-nums">
+      <div className="space-y-1 pt-1.5 border-t border-[#2B3139] font-mono tabular-nums">
         <div className="flex items-center justify-between gap-4">
-          <span className="text-[#A3E635]">Completitud de tareas</span>
-          <span className="font-semibold text-[#A3E635]">{row.completionRate.toFixed(1)}%</span>
+          <span className="text-[#F0B90B]">Completitud de tareas</span>
+          <span className="font-semibold text-[#F0B90B]">{row.completionRate.toFixed(1)}%</span>
         </div>
         <div className="flex items-center justify-between gap-4">
-          <span className="text-[#94A3B8]">Tareas completadas</span>
-          <span className="text-[#F3F5F7]">
+          <span className="text-[#848E9C]">Tareas completadas</span>
+          <span className="text-[#EAECEF]">
             {row.completedTotal} / {row.total}
           </span>
         </div>
         <div className="flex items-center justify-between gap-4">
-          <span className="text-[#22C55E]">Merch retirada</span>
-          <span className="text-[#F3F5F7]">
+          <span className="text-[#0ECB81]">Merch retirada</span>
+          <span className="text-[#EAECEF]">
             {row.claimed} ({row.merchClaimRate.toFixed(1)}%)
           </span>
         </div>
         {row.merchStock > 0 && row.stockUsageRate !== null && (
-          <div className="flex items-center justify-between gap-4 pt-1 border-t border-[#242B35]">
-            <span className="text-[#94A3B8]">Uso de stock</span>
-            <span className="text-[#F3F5F7]">
+          <div className="flex items-center justify-between gap-4 pt-1 border-t border-[#2B3139]">
+            <span className="text-[#848E9C]">Uso de stock</span>
+            <span className="text-[#EAECEF]">
               {row.claimed} / {row.merchStock} ({row.stockUsageRate.toFixed(0)}%)
             </span>
           </div>
@@ -144,25 +144,25 @@ function MerchPaceTooltip({
   if (!point) return null;
 
   return (
-    <div className="bg-[#161B22] border border-[#2D3643] rounded-xl px-3.5 py-3 shadow-xl text-xs space-y-2 min-w-[215px]">
-      <p className="font-display font-semibold text-[#F3F5F7] text-sm">{point.fullLabel}</p>
-      <div className="space-y-1 pt-1.5 border-t border-[#242B35] font-mono tabular-nums">
+    <div className="bg-[#1E2329] border border-[#3B424D] rounded-xl px-3.5 py-3 shadow-xl text-xs space-y-2 min-w-[215px]">
+      <p className="font-display font-semibold text-[#EAECEF] text-sm">{point.fullLabel}</p>
+      <div className="space-y-1 pt-1.5 border-t border-[#2B3139] font-mono tabular-nums">
         <div className="flex items-center justify-between gap-4">
-          <span className="text-[#A3E635]">Entregas en franja</span>
-          <span className="font-semibold text-[#F3F5F7]">{point.delivered}</span>
+          <span className="text-[#F0B90B]">Entregas en franja</span>
+          <span className="font-semibold text-[#EAECEF]">{point.delivered}</span>
         </div>
         <div className="flex items-center justify-between gap-4">
-          <span className="text-[#22C55E]">Acumulado entregado</span>
-          <span className="font-semibold text-[#22C55E]">{point.cumulative}</span>
+          <span className="text-[#0ECB81]">Acumulado entregado</span>
+          <span className="font-semibold text-[#0ECB81]">{point.cumulative}</span>
         </div>
         <div className="flex items-center justify-between gap-4">
-          <span className="text-[#94A3B8]">Tareas aprobadas</span>
-          <span className="text-[#D1D5DB]">{point.approvedInBucket}</span>
+          <span className="text-[#848E9C]">Tareas aprobadas</span>
+          <span className="text-[#B7BDC6]">{point.approvedInBucket}</span>
         </div>
         {stockLimit && stockLimit > 0 ? (
-          <div className="flex items-center justify-between gap-4 pt-1 border-t border-[#242B35]">
-            <span className="text-[#94A3B8]">Stock restante</span>
-            <span className="text-[#F3F5F7]">
+          <div className="flex items-center justify-between gap-4 pt-1 border-t border-[#2B3139]">
+            <span className="text-[#848E9C]">Stock restante</span>
+            <span className="text-[#EAECEF]">
               {Math.max(0, stockLimit - point.cumulative)} / {stockLimit}
             </span>
           </div>
@@ -261,11 +261,11 @@ export function AnalyticsPanel({
   if (loading) {
     return (
       <section className="space-y-6">
-        <div className="h-24 rounded-2xl bg-[#11151B] border border-[#242B35] animate-pulse" />
-        <div className="h-80 rounded-2xl bg-[#11151B] border border-[#242B35] animate-pulse" />
+        <div className="h-24 rounded-2xl bg-[#181A20] border border-[#2B3139] animate-pulse" />
+        <div className="h-80 rounded-2xl bg-[#181A20] border border-[#2B3139] animate-pulse" />
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="h-80 rounded-2xl bg-[#11151B] border border-[#242B35] animate-pulse" />
-          <div className="h-80 rounded-2xl bg-[#11151B] border border-[#242B35] animate-pulse" />
+          <div className="h-80 rounded-2xl bg-[#181A20] border border-[#2B3139] animate-pulse" />
+          <div className="h-80 rounded-2xl bg-[#181A20] border border-[#2B3139] animate-pulse" />
         </div>
       </section>
     );
@@ -273,15 +273,15 @@ export function AnalyticsPanel({
 
   if (events.length === 0) {
     return (
-      <section className="bg-[#11151B] border border-[#242B35] rounded-2xl p-8 sm:p-12 text-center max-w-xl mx-auto my-8 space-y-5">
-        <div className="w-12 h-12 rounded-xl bg-[#161B22] border border-[#242B35] flex items-center justify-center mx-auto text-[#A3E635]">
+      <section className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-8 sm:p-12 text-center max-w-xl mx-auto my-8 space-y-5">
+        <div className="w-12 h-12 rounded-xl bg-[#1E2329] border border-[#2B3139] flex items-center justify-center mx-auto text-[#F0B90B]">
           <BarChart3 className="w-6 h-6" />
         </div>
         <div className="space-y-2">
-          <h1 className="font-display text-2xl font-bold text-[#F3F5F7]">
+          <h1 className="font-display text-2xl font-bold text-[#EAECEF]">
             Aún no hay datos de estadísticas
           </h1>
-          <p className="text-sm text-[#94A3B8] leading-relaxed">
+          <p className="text-sm text-[#848E9C] leading-relaxed">
             Crea tu primer evento y recibe envíos de asistentes para visualizar la tasa de
             completitud de tareas por evento y el ritmo de entrega de merch en tiempo real.
           </p>
@@ -289,7 +289,7 @@ export function AnalyticsPanel({
         <button
           type="button"
           onClick={onCreateEvent}
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[48px] rounded-xl bg-[#A3E635] text-[#090B0E] text-sm font-semibold hover:bg-[#bef264] transition-colors"
+          className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[48px] rounded-xl bg-[#F0B90B] text-[#0B0E11] text-sm font-semibold hover:bg-[#FCD535] transition-colors"
         >
           <Plus className="w-4 h-4" />
           Crear primer evento
@@ -315,22 +315,22 @@ export function AnalyticsPanel({
       {/* Header + Scope Filter */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-[#F3F5F7]">
+          <h1 className="font-display text-2xl font-bold text-[#EAECEF]">
             Estadísticas y rendimiento
           </h1>
-          <p className="text-sm text-[#94A3B8] mt-1">
+          <p className="text-sm text-[#848E9C] mt-1">
             Tasa de completitud de tareas por evento y ritmo de entrega de merch en tiempo real.
           </p>
         </div>
 
-        <div className="inline-flex p-1 rounded-xl bg-[#11151B] border border-[#242B35] self-start sm:self-auto">
+        <div className="inline-flex p-1 rounded-xl bg-[#181A20] border border-[#2B3139] self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setScope('all')}
             className={`px-3.5 py-1.5 min-h-[34px] rounded-lg text-xs font-medium transition-colors whitespace-nowrap tabular-nums ${
               scope === 'all'
-                ? 'bg-[#161B22] text-[#A3E635]'
-                : 'text-[#94A3B8] hover:text-[#F3F5F7]'
+                ? 'bg-[#1E2329] text-[#F0B90B]'
+                : 'text-[#848E9C] hover:text-[#EAECEF]'
             }`}
           >
             Todos los eventos ({events.length})
@@ -340,8 +340,8 @@ export function AnalyticsPanel({
             onClick={() => setScope('active')}
             className={`px-3.5 py-1.5 min-h-[34px] rounded-lg text-xs font-medium transition-colors whitespace-nowrap tabular-nums ${
               scope === 'active'
-                ? 'bg-[#161B22] text-[#A3E635]'
-                : 'text-[#94A3B8] hover:text-[#F3F5F7]'
+                ? 'bg-[#1E2329] text-[#F0B90B]'
+                : 'text-[#848E9C] hover:text-[#EAECEF]'
             }`}
           >
             Solo activos ({events.filter((e) => e.status === 'active').length})
@@ -350,64 +350,64 @@ export function AnalyticsPanel({
       </div>
 
       {/* 4-column Global KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 border border-[#242B35] rounded-2xl bg-[#11151B] divide-y lg:divide-y-0 divide-x-0 sm:divide-x divide-[#242B35] overflow-hidden">
+      <div className="grid grid-cols-2 lg:grid-cols-4 border border-[#2B3139] rounded-2xl bg-[#181A20] divide-y lg:divide-y-0 divide-x-0 sm:divide-x divide-[#2B3139] overflow-hidden">
         <div className="p-4 sm:p-5">
-          <p className="text-xs text-[#94A3B8]">Tasa global de completitud</p>
-          <p className="font-mono text-2xl font-semibold text-[#A3E635] tabular-nums mt-1">
+          <p className="text-xs text-[#848E9C]">Tasa global de completitud</p>
+          <p className="font-mono text-2xl font-semibold text-[#F0B90B] tabular-nums mt-1">
             {totals.totalSubmissions > 0 ? `${totals.globalCompletionRate.toFixed(1)}%` : '—'}
           </p>
-          <p className="text-xs text-[#64748B] mt-1 font-mono tabular-nums">
+          <p className="text-xs text-[#5E6673] mt-1 font-mono tabular-nums">
             {totals.totalCompleted} de {totals.totalSubmissions} tareas aprobadas
           </p>
         </div>
         <div className="p-4 sm:p-5">
-          <p className="text-xs text-[#94A3B8]">Merch entregada</p>
-          <p className="font-mono text-2xl font-semibold text-[#22C55E] tabular-nums mt-1">
+          <p className="text-xs text-[#848E9C]">Merch entregada</p>
+          <p className="font-mono text-2xl font-semibold text-[#0ECB81] tabular-nums mt-1">
             {totals.totalClaimed}
           </p>
-          <p className="text-xs text-[#64748B] mt-1 font-mono tabular-nums">
+          <p className="text-xs text-[#5E6673] mt-1 font-mono tabular-nums">
             {totals.totalCompleted > 0
               ? `${totals.globalPassClaimRate.toFixed(0)}% de pases canjeados`
               : `${totals.totalPending} pendientes`}
           </p>
         </div>
         <div className="p-4 sm:p-5">
-          <p className="text-xs text-[#94A3B8]">Ritmo de entrega</p>
-          <p className="font-mono text-2xl font-semibold text-[#F3F5F7] tabular-nums mt-1">
+          <p className="text-xs text-[#848E9C]">Ritmo de entrega</p>
+          <p className="font-mono text-2xl font-semibold text-[#EAECEF] tabular-nums mt-1">
             {merchPace.deliveriesPerHour !== null
               ? `${merchPace.deliveriesPerHour} / h`
               : '—'}
           </p>
-          <p className="text-xs text-[#64748B] mt-1 font-mono tabular-nums truncate">
+          <p className="text-xs text-[#5E6673] mt-1 font-mono tabular-nums truncate">
             {merchPace.peakDelivered > 0 && merchPace.peakLabel
               ? `Pico: ${merchPace.peakDelivered} (${merchPace.peakLabel})`
               : 'Sin entregas registradas'}
           </p>
         </div>
         <div className="p-4 sm:p-5">
-          <p className="text-xs text-[#94A3B8]">Tiempo medio de retiro</p>
-          <p className="font-mono text-2xl font-semibold text-[#F3F5F7] tabular-nums mt-1">
+          <p className="text-xs text-[#848E9C]">Tiempo medio de retiro</p>
+          <p className="font-mono text-2xl font-semibold text-[#EAECEF] tabular-nums mt-1">
             {formatPickupDuration(merchPace.avgPickupMinutes)}
           </p>
-          <p className="text-xs text-[#64748B] mt-1">Desde aprobación hasta stand</p>
+          <p className="text-xs text-[#5E6673] mt-1">Desde aprobación hasta stand</p>
         </div>
       </div>
 
       {eventRows.length === 0 ? (
-        <div className="bg-[#11151B] border border-[#242B35] rounded-2xl p-8 text-center text-sm text-[#94A3B8]">
+        <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-8 text-center text-sm text-[#848E9C]">
           No hay eventos activos en este filtro. Cambia a &ldquo;Todos los eventos&rdquo; para ver
           el histórico completo.
         </div>
       ) : (
         <>
           {/* Featured Full-Width Time Series: Merch Delivery Pace Over Time */}
-          <div className="bg-[#11151B] border border-[#242B35] rounded-2xl p-5 sm:p-6 space-y-5">
+          <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-5 sm:p-6 space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div>
-                <h2 className="font-display text-base font-bold text-[#F3F5F7]">
+                <h2 className="font-display text-base font-bold text-[#EAECEF]">
                   Ritmo de entrega de merch a lo largo del tiempo
                 </h2>
-                <p className="text-xs text-[#94A3B8] mt-0.5">
+                <p className="text-xs text-[#848E9C] mt-0.5">
                   Entregas confirmadas en el stand por franja horaria y acumulado total ·{' '}
                   {granularityCaption}
                 </p>
@@ -418,7 +418,7 @@ export function AnalyticsPanel({
                   aria-label="Filtrar ritmo por evento"
                   value={effectivePaceEventFilter}
                   onChange={(e) => setPaceEventFilter(e.target.value)}
-                  className="px-3 py-1.5 min-h-[36px] rounded-lg bg-[#090B0E] border border-[#242B35] text-xs text-[#F3F5F7] focus:border-[#A3E635] focus:outline-none max-w-[220px]"
+                  className="px-3 py-1.5 min-h-[36px] rounded-lg bg-[#0B0E11] border border-[#2B3139] text-xs text-[#EAECEF] focus:border-[#F0B90B] focus:outline-none max-w-[220px]"
                 >
                   <option value="all">Todos los eventos ({scopedEvents.length})</option>
                   {scopedEvents.map((evt) => (
@@ -428,7 +428,7 @@ export function AnalyticsPanel({
                   ))}
                 </select>
 
-                <div className="inline-flex p-0.5 rounded-lg bg-[#090B0E] border border-[#242B35]">
+                <div className="inline-flex p-0.5 rounded-lg bg-[#0B0E11] border border-[#2B3139]">
                   {GRANULARITY_LABELS.map((item) => (
                     <button
                       key={item.id}
@@ -436,8 +436,8 @@ export function AnalyticsPanel({
                       onClick={() => setGranularity(item.id)}
                       className={`px-2.5 py-1 min-h-[30px] rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
                         granularity === item.id
-                          ? 'bg-[#161B22] text-[#A3E635]'
-                          : 'text-[#94A3B8] hover:text-[#F3F5F7]'
+                          ? 'bg-[#1E2329] text-[#F0B90B]'
+                          : 'text-[#848E9C] hover:text-[#EAECEF]'
                       }`}
                     >
                       {item.label}
@@ -448,18 +448,18 @@ export function AnalyticsPanel({
             </div>
 
             {merchPace.points.length === 0 ? (
-              <div className="border border-dashed border-[#242B35] rounded-xl py-10 px-6 text-center space-y-3">
-                <p className="text-sm font-medium text-[#F3F5F7]">
+              <div className="border border-dashed border-[#2B3139] rounded-xl py-10 px-6 text-center space-y-3">
+                <p className="text-sm font-medium text-[#EAECEF]">
                   Todavía no hay entregas de merch registradas en este filtro
                 </p>
-                <p className="text-xs text-[#94A3B8] max-w-md mx-auto leading-relaxed">
+                <p className="text-xs text-[#848E9C] max-w-md mx-auto leading-relaxed">
                   En cuanto confirmes entregas de pases digitales en el stand, aquí se graficará el
                   ritmo por franja horaria y la curva acumulada en tiempo real.
                 </p>
                 <button
                   type="button"
                   onClick={onOpenStand}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[38px] rounded-lg border border-[#242B35] text-xs font-medium text-[#A3E635] hover:border-[#A3E635] transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[38px] rounded-lg border border-[#2B3139] text-xs font-medium text-[#F0B90B] hover:border-[#F0B90B] transition-colors whitespace-nowrap"
                 >
                   <Gift className="w-3.5 h-3.5" />
                   Ir al stand de merch
@@ -467,24 +467,24 @@ export function AnalyticsPanel({
               </div>
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#94A3B8]">
+                <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#848E9C]">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-xs bg-[#A3E635]" />
+                      <span className="w-2.5 h-2.5 rounded-xs bg-[#F0B90B]" />
                       Entregas por franja
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-0.5 bg-[#22C55E]" />
+                      <span className="w-2.5 h-0.5 bg-[#0ECB81]" />
                       Acumulado entregado
                     </span>
                     {paceStockLimit && (
                       <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                        <span className="w-3 border-t border-dashed border-[#64748B]" />
+                        <span className="w-3 border-t border-dashed border-[#5E6673]" />
                         Stock objetivo ({paceStockLimit})
                       </span>
                     )}
                   </div>
-                  <span className="font-mono tabular-nums text-[#D1D5DB]">
+                  <span className="font-mono tabular-nums text-[#B7BDC6]">
                     Total entregado: {merchPace.totalDelivered}
                   </span>
                 </div>
@@ -497,26 +497,26 @@ export function AnalyticsPanel({
                     >
                       <defs>
                         <linearGradient id="merchCumulativeFill" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#22C55E" stopOpacity={0.28} />
-                          <stop offset="95%" stopColor="#22C55E" stopOpacity={0.0} />
+                          <stop offset="5%" stopColor="#0ECB81" stopOpacity={0.28} />
+                          <stop offset="95%" stopColor="#0ECB81" stopOpacity={0.0} />
                         </linearGradient>
                       </defs>
                       <CartesianGrid
-                        stroke="#242B35"
+                        stroke="#2B3139"
                         strokeDasharray="3 3"
                         vertical={false}
                       />
                       <XAxis
                         dataKey="label"
-                        tick={{ fill: '#94A3B8', fontSize: 11 }}
-                        axisLine={{ stroke: '#242B35' }}
+                        tick={{ fill: '#848E9C', fontSize: 11 }}
+                        axisLine={{ stroke: '#2B3139' }}
                         tickLine={false}
                         minTickGap={24}
                       />
                       <YAxis
                         yAxisId="left"
                         allowDecimals={false}
-                        tick={{ fill: '#94A3B8', fontSize: 11 }}
+                        tick={{ fill: '#848E9C', fontSize: 11 }}
                         axisLine={false}
                         tickLine={false}
                       />
@@ -524,7 +524,7 @@ export function AnalyticsPanel({
                         yAxisId="right"
                         orientation="right"
                         allowDecimals={false}
-                        tick={{ fill: '#64748B', fontSize: 11 }}
+                        tick={{ fill: '#5E6673', fontSize: 11 }}
                         axisLine={false}
                         tickLine={false}
                         domain={
@@ -541,7 +541,7 @@ export function AnalyticsPanel({
                         <ReferenceLine
                           yAxisId="right"
                           y={paceStockLimit}
-                          stroke="#64748B"
+                          stroke="#5E6673"
                           strokeDasharray="4 4"
                         />
                       )}
@@ -549,7 +549,7 @@ export function AnalyticsPanel({
                         yAxisId="left"
                         dataKey="delivered"
                         name="Entregas por franja"
-                        fill="#A3E635"
+                        fill="#F0B90B"
                         radius={[4, 4, 0, 0]}
                         maxBarSize={32}
                       />
@@ -558,11 +558,11 @@ export function AnalyticsPanel({
                         type="monotone"
                         dataKey="cumulative"
                         name="Acumulado"
-                        stroke="#22C55E"
+                        stroke="#0ECB81"
                         strokeWidth={2}
                         fill="url(#merchCumulativeFill)"
-                        dot={{ r: 3, fill: '#22C55E', strokeWidth: 0 }}
-                        activeDot={{ r: 5, fill: '#A3E635', stroke: '#090B0E', strokeWidth: 2 }}
+                        dot={{ r: 3, fill: '#0ECB81', strokeWidth: 0 }}
+                        activeDot={{ r: 5, fill: '#F0B90B', stroke: '#0B0E11', strokeWidth: 2 }}
                       />
                     </ComposedChart>
                   </ResponsiveContainer>
@@ -574,23 +574,23 @@ export function AnalyticsPanel({
           {/* Two Recharts Panels Side-by-Side */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Chart 1: Tasa de completitud de tareas por evento (%) */}
-            <div className="bg-[#11151B] border border-[#242B35] rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
-                  <h2 className="font-display text-base font-bold text-[#F3F5F7]">
+                  <h2 className="font-display text-base font-bold text-[#EAECEF]">
                     Tasa de completitud de tareas por evento
                   </h2>
-                  <p className="text-xs text-[#94A3B8] mt-0.5">
+                  <p className="text-xs text-[#848E9C] mt-0.5">
                     Tareas aprobadas y porcentaje con merch retirada sobre envíos totales
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#94A3B8]">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#848E9C]">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-xs bg-[#A3E635]" />
+                    <span className="w-2.5 h-2.5 rounded-xs bg-[#F0B90B]" />
                     Completitud (%)
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-xs bg-[#22C55E]" />
+                    <span className="w-2.5 h-2.5 rounded-xs bg-[#0ECB81]" />
                     Merch retirada (%)
                   </span>
                 </div>
@@ -603,20 +603,20 @@ export function AnalyticsPanel({
                     margin={{ top: 8, right: 12, left: -10, bottom: 8 }}
                   >
                     <CartesianGrid
-                      stroke="#242B35"
+                      stroke="#2B3139"
                       strokeDasharray="3 3"
                       vertical={false}
                     />
                     <XAxis
                       dataKey="shortLabel"
-                      tick={{ fill: '#94A3B8', fontSize: 11 }}
-                      axisLine={{ stroke: '#242B35' }}
+                      tick={{ fill: '#848E9C', fontSize: 11 }}
+                      axisLine={{ stroke: '#2B3139' }}
                       tickLine={false}
                     />
                     <YAxis
                       domain={[0, 100]}
                       tickFormatter={(v) => `${v}%`}
-                      tick={{ fill: '#94A3B8', fontSize: 11 }}
+                      tick={{ fill: '#848E9C', fontSize: 11 }}
                       axisLine={false}
                       tickLine={false}
                     />
@@ -627,14 +627,14 @@ export function AnalyticsPanel({
                     <Bar
                       dataKey="completionRate"
                       name="Completitud de tareas"
-                      fill="#A3E635"
+                      fill="#F0B90B"
                       radius={[4, 4, 0, 0]}
                       maxBarSize={28}
                     />
                     <Bar
                       dataKey="merchClaimRate"
                       name="Merch retirada"
-                      fill="#22C55E"
+                      fill="#0ECB81"
                       radius={[4, 4, 0, 0]}
                       maxBarSize={28}
                     />
@@ -644,23 +644,23 @@ export function AnalyticsPanel({
             </div>
 
             {/* Chart 2: Envíos totales por evento (stacked by status) */}
-            <div className="bg-[#11151B] border border-[#242B35] rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
-                  <h2 className="font-display text-base font-bold text-[#F3F5F7]">
+                  <h2 className="font-display text-base font-bold text-[#EAECEF]">
                     Envíos totales por evento
                   </h2>
-                  <p className="text-xs text-[#94A3B8] mt-0.5">
+                  <p className="text-xs text-[#848E9C] mt-0.5">
                     Desglose por estado de validación y entrega
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#94A3B8]">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#848E9C]">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-xs bg-[#22C55E]" />
+                    <span className="w-2.5 h-2.5 rounded-xs bg-[#0ECB81]" />
                     Entregada
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-xs bg-[#A3E635]" />
+                    <span className="w-2.5 h-2.5 rounded-xs bg-[#F0B90B]" />
                     Aprobado
                   </span>
                   <span className="inline-flex items-center gap-1.5">
@@ -668,7 +668,7 @@ export function AnalyticsPanel({
                     Pendiente
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-xs bg-[#EF4444]" />
+                    <span className="w-2.5 h-2.5 rounded-xs bg-[#F6465D]" />
                     Ajustes
                   </span>
                 </div>
@@ -681,19 +681,19 @@ export function AnalyticsPanel({
                     margin={{ top: 8, right: 12, left: -16, bottom: 8 }}
                   >
                     <CartesianGrid
-                      stroke="#242B35"
+                      stroke="#2B3139"
                       strokeDasharray="3 3"
                       vertical={false}
                     />
                     <XAxis
                       dataKey="shortLabel"
-                      tick={{ fill: '#94A3B8', fontSize: 11 }}
-                      axisLine={{ stroke: '#242B35' }}
+                      tick={{ fill: '#848E9C', fontSize: 11 }}
+                      axisLine={{ stroke: '#2B3139' }}
                       tickLine={false}
                     />
                     <YAxis
                       allowDecimals={false}
-                      tick={{ fill: '#94A3B8', fontSize: 11 }}
+                      tick={{ fill: '#848E9C', fontSize: 11 }}
                       axisLine={false}
                       tickLine={false}
                     />
@@ -705,14 +705,14 @@ export function AnalyticsPanel({
                       dataKey="claimed"
                       stackId="submissions"
                       name="Merch entregada"
-                      fill="#22C55E"
+                      fill="#0ECB81"
                       maxBarSize={44}
                     />
                     <Bar
                       dataKey="approvedReady"
                       stackId="submissions"
                       name="Aprobados"
-                      fill="#A3E635"
+                      fill="#F0B90B"
                       maxBarSize={44}
                     />
                     <Bar
@@ -726,7 +726,7 @@ export function AnalyticsPanel({
                       dataKey="changesRequested"
                       stackId="submissions"
                       name="Ajustes"
-                      fill="#EF4444"
+                      fill="#F6465D"
                       radius={[4, 4, 0, 0]}
                       maxBarSize={44}
                     />
@@ -737,9 +737,9 @@ export function AnalyticsPanel({
           </div>
 
           {/* High-Density Per-Event Breakdown Table */}
-          <div className="bg-[#11151B] border border-[#242B35] rounded-2xl overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[#242B35] flex items-center justify-between text-xs text-[#94A3B8]">
-              <span className="font-medium text-[#F3F5F7]">
+          <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#2B3139] flex items-center justify-between text-xs text-[#848E9C]">
+              <span className="font-medium text-[#EAECEF]">
                 Detalle comparativo por evento
               </span>
               <span>Haz clic en un evento para inspeccionar su QR y bandeja</span>
@@ -748,7 +748,7 @@ export function AnalyticsPanel({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#242B35] text-xs text-[#94A3B8]">
+                  <tr className="border-b border-[#2B3139] text-xs text-[#848E9C]">
                     <th className="py-3 px-4 font-medium">Evento</th>
                     <th className="py-3 px-4 font-medium">Estado</th>
                     <th className="py-3 px-4 font-medium text-right">Envíos</th>
@@ -758,7 +758,7 @@ export function AnalyticsPanel({
                     <th className="py-3 px-4 font-medium text-right">Canje pases</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#242B35] text-sm">
+                <tbody className="divide-y divide-[#2B3139] text-sm">
                   {eventRows.map((row) => {
                     const isCurrent = row.slug === selectedSlug;
                     return (
@@ -766,14 +766,14 @@ export function AnalyticsPanel({
                         key={row.slug}
                         onClick={() => onSelectEvent(row.slug)}
                         className={`transition-colors cursor-pointer ${
-                          isCurrent ? 'bg-[#161B22]' : 'hover:bg-[#161B22]/70'
+                          isCurrent ? 'bg-[#1E2329]' : 'hover:bg-[#1E2329]/70'
                         }`}
                       >
                         <td className="py-3 px-4">
-                          <p className="font-medium text-[#F3F5F7] truncate max-w-[240px]">
+                          <p className="font-medium text-[#EAECEF] truncate max-w-[240px]">
                             {row.title}
                           </p>
-                          <p className="text-xs font-mono text-[#64748B] truncate max-w-[240px]">
+                          <p className="text-xs font-mono text-[#5E6673] truncate max-w-[240px]">
                             {row.slug}
                           </p>
                         </td>
@@ -781,29 +781,29 @@ export function AnalyticsPanel({
                           <span
                             className={
                               row.status === 'active'
-                                ? 'text-[#A3E635] font-medium'
-                                : 'text-[#94A3B8]'
+                                ? 'text-[#F0B90B] font-medium'
+                                : 'text-[#848E9C]'
                             }
                           >
                             {row.status === 'active' ? 'Activo' : 'Cerrado'}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-right font-mono text-xs text-[#F3F5F7] tabular-nums">
+                        <td className="py-3 px-4 text-right font-mono text-xs text-[#EAECEF] tabular-nums">
                           {row.total}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono text-xs text-[#A3E635] tabular-nums">
+                        <td className="py-3 px-4 text-right font-mono text-xs text-[#F0B90B] tabular-nums">
                           {row.completedTotal}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono text-xs font-semibold text-[#F3F5F7] tabular-nums">
+                        <td className="py-3 px-4 text-right font-mono text-xs font-semibold text-[#EAECEF] tabular-nums">
                           {row.total > 0 ? `${row.completionRate.toFixed(1)}%` : '—'}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono text-xs text-[#22C55E] tabular-nums">
+                        <td className="py-3 px-4 text-right font-mono text-xs text-[#0ECB81] tabular-nums">
                           {row.claimed}
                           {row.merchStock > 0 && (
-                            <span className="text-[#64748B]"> / {row.merchStock}</span>
+                            <span className="text-[#5E6673]"> / {row.merchStock}</span>
                           )}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono text-xs text-[#D1D5DB] tabular-nums">
+                        <td className="py-3 px-4 text-right font-mono text-xs text-[#B7BDC6] tabular-nums">
                           {row.completedTotal > 0 ? `${row.passClaimRate.toFixed(0)}%` : '—'}
                         </td>
                       </tr>

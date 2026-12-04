@@ -22,9 +22,15 @@ import {
 import type {
   AdminMember,
   AttendeeProfile,
+  AwardTier,
+  CertificateRecord,
+  EventInventorySummary,
   EventItem,
   EventStatus,
+  MerchItemType,
   RankingEntry,
+  ShirtSize,
+  StaffRole,
   Submission,
   SubmissionStatus,
 } from '@/src/types';
@@ -36,6 +42,13 @@ export interface EventFormInput {
   description: string;
   merchName: string;
   merchStock: number;
+  shirtStock: number;
+  bagStock: number;
+  speedWinnersCount: number;
+  raffleEnabled: boolean;
+  requireScreenshot: boolean;
+  requireGithub: boolean;
+  requireDeploy: boolean;
   eventDate: string;
   location: string;
   feedbackPrompt: string;
@@ -45,9 +58,12 @@ export interface EventFormInput {
 export interface SubmissionFormInput {
   githubUrl: string;
   deployUrl: string;
+  screenshotDataUrl?: string;
   feedbackRating: number;
   feedbackText: string;
   notes: string;
+  merchPreference?: MerchItemType;
+  shirtSize?: ShirtSize;
 }
 
 export interface ProfileFormInput {
@@ -56,14 +72,40 @@ export interface ProfileFormInput {
   portfolioUrl: string;
 }
 
+export interface ReviewApprovalResult {
+  awardTier: AwardTier;
+  awardedItem: MerchItemType;
+  awardRank: number;
+}
+
+export interface RaffleDrawWinner {
+  submission: Submission;
+  awardedItem: MerchItemType;
+}
+
 function mapEventDoc(id: string, data: Record<string, unknown>): EventItem {
+  const shirtStock = typeof data.shirtStock === 'number' ? data.shirtStock : 0;
+  const bagStock = typeof data.bagStock === 'number' ? data.bagStock : 0;
+  const merchStock = typeof data.merchStock === 'number' ? data.merchStock : shirtStock + bagStock;
+  const hasExplicitEvidenceFlags =
+    typeof data.requireScreenshot === 'boolean' ||
+    typeof data.requireGithub === 'boolean' ||
+    typeof data.requireDeploy === 'boolean';
+
   return {
     id,
     slug: String(data.slug ?? id),
     title: String(data.title ?? ''),
     description: String(data.description ?? ''),
     merchName: String(data.merchName ?? ''),
-    merchStock: typeof data.merchStock === 'number' ? data.merchStock : 0,
+    merchStock,
+    shirtStock,
+    bagStock,
+    speedWinnersCount: typeof data.speedWinnersCount === 'number' ? data.speedWinnersCount : 0,
+    raffleEnabled: data.raffleEnabled === true,
+    requireScreenshot: hasExplicitEvidenceFlags ? data.requireScreenshot === true : false,
+    requireGithub: hasExplicitEvidenceFlags ? data.requireGithub === true : true,
+    requireDeploy: hasExplicitEvidenceFlags ? data.requireDeploy === true : true,
     eventDate: String(data.eventDate ?? ''),
     location: String(data.location ?? ''),
     feedbackPrompt: String(data.feedbackPrompt ?? ''),
@@ -72,6 +114,26 @@ function mapEventDoc(id: string, data: Record<string, unknown>): EventItem {
     createdAt: (data.createdAt as EventItem['createdAt']) ?? null,
     updatedAt: (data.updatedAt as EventItem['updatedAt']) ?? null,
   };
+}
+
+function normalizeMerchItem(value: unknown): MerchItemType {
+  return value === 'polera' || value === 'bolsa' ? value : '';
+}
+
+function normalizeShirtSize(value: unknown): ShirtSize {
+  return value === 'S' || value === 'M' || value === 'L' || value === 'XL' ? value : '';
+}
+
+function normalizeAwardTier(value: unknown): AwardTier {
+  if (
+    value === 'speed_champion' ||
+    value === 'raffle_pool' ||
+    value === 'raffle_winner' ||
+    value === 'none'
+  ) {
+    return value;
+  }
+  return 'none';
 }
 
 function mapSubmissionDoc(id: string, data: Record<string, unknown>): Submission {
@@ -86,9 +148,15 @@ function mapSubmissionDoc(id: string, data: Record<string, unknown>): Submission
     userPhoto: String(data.userPhoto ?? ''),
     githubUrl: String(data.githubUrl ?? ''),
     deployUrl: String(data.deployUrl ?? ''),
+    screenshotDataUrl: String(data.screenshotDataUrl ?? ''),
     feedbackRating: typeof data.feedbackRating === 'number' ? data.feedbackRating : 5,
     feedbackText: String(data.feedbackText ?? ''),
     notes: String(data.notes ?? ''),
+    merchPreference: normalizeMerchItem(data.merchPreference),
+    shirtSize: normalizeShirtSize(data.shirtSize),
+    awardTier: normalizeAwardTier(data.awardTier),
+    awardedItem: normalizeMerchItem(data.awardedItem),
+    awardRank: typeof data.awardRank === 'number' ? data.awardRank : 0,
     passCode: String(data.passCode ?? ''),
     status: (data.status as SubmissionStatus) ?? 'pending',
     adminNote: String(data.adminNote ?? ''),
@@ -114,6 +182,25 @@ function mapRankingDoc(id: string, data: Record<string, unknown>): RankingEntry 
     isPublic: data.isPublic === true,
     lastApprovedAt: (data.lastApprovedAt as RankingEntry['lastApprovedAt']) ?? null,
     updatedAt: (data.updatedAt as RankingEntry['updatedAt']) ?? null,
+  };
+}
+
+function mapCertificateDoc(id: string, data: Record<string, unknown>): CertificateRecord {
+  return {
+    passCode: String(data.passCode ?? id),
+    eventId: String(data.eventId ?? ''),
+    eventTitle: String(data.eventTitle ?? ''),
+    participantName: String(data.participantName ?? ''),
+    merchName: String(data.merchName ?? ''),
+    awardTier: normalizeAwardTier(data.awardTier),
+    awardedItem: normalizeMerchItem(data.awardedItem),
+    awardRank: typeof data.awardRank === 'number' ? data.awardRank : 0,
+    githubUrl: String(data.githubUrl ?? ''),
+    eventDate: String(data.eventDate ?? ''),
+    location: String(data.location ?? ''),
+    isPublic: data.isPublic === true,
+    issuedAt: (data.issuedAt as CertificateRecord['issuedAt']) ?? null,
+    updatedAt: (data.updatedAt as CertificateRecord['updatedAt']) ?? null,
   };
 }
 
@@ -152,6 +239,99 @@ function sortByCreatedDesc<T extends { createdAt: { toMillis: () => number } | n
 }
 
 // =============================================================================
+// Inventory & Speed/Raffle Computation Helpers
+// =============================================================================
+
+export function computeEventInventory(
+  event: EventItem,
+  eventSubmissions: Submission[]
+): EventInventorySummary {
+  const shirtTotal = Math.max(0, event.shirtStock || 0);
+  const bagTotal = Math.max(0, event.bagStock || 0);
+  const hasItemizedStock = shirtTotal > 0 || bagTotal > 0;
+  const totalStock = hasItemizedStock ? shirtTotal + bagTotal : Math.max(0, event.merchStock || 0);
+
+  let shirtAssigned = 0;
+  let bagAssigned = 0;
+  let shirtClaimed = 0;
+  let bagClaimed = 0;
+  let totalAssigned = 0;
+  let speedSlotsUsed = 0;
+  let rafflePoolCount = 0;
+  let raffleWinnersCount = 0;
+  const sizeDemand: Record<'S' | 'M' | 'L' | 'XL', number> = { S: 0, M: 0, L: 0, XL: 0 };
+
+  for (const s of eventSubmissions) {
+    if (s.status !== 'approved' && s.status !== 'merch_claimed') continue;
+
+    if (s.awardTier === 'raffle_pool') {
+      rafflePoolCount += 1;
+      if (s.merchPreference === 'polera' && s.shirtSize) {
+        sizeDemand[s.shirtSize] += 1;
+      }
+      continue;
+    }
+
+    totalAssigned += 1;
+    if (s.awardTier === 'speed_champion') speedSlotsUsed += 1;
+    if (s.awardTier === 'raffle_winner') raffleWinnersCount += 1;
+
+    if (s.awardedItem === 'polera') {
+      shirtAssigned += 1;
+      if (s.status === 'merch_claimed') shirtClaimed += 1;
+      if (s.shirtSize) sizeDemand[s.shirtSize] += 1;
+    } else if (s.awardedItem === 'bolsa') {
+      bagAssigned += 1;
+      if (s.status === 'merch_claimed') bagClaimed += 1;
+    }
+  }
+
+  const shirtRemaining = Math.max(0, shirtTotal - shirtAssigned);
+  const bagRemaining = Math.max(0, bagTotal - bagAssigned);
+  const totalRemaining = hasItemizedStock
+    ? shirtRemaining + bagRemaining
+    : totalStock > 0
+      ? Math.max(0, totalStock - totalAssigned)
+      : 0;
+
+  const speedSlotsTotal = Math.max(0, event.speedWinnersCount || 0);
+  const speedSlotsRemaining = Math.max(0, speedSlotsTotal - speedSlotsUsed);
+
+  return {
+    hasItemizedStock,
+    shirtTotal,
+    bagTotal,
+    totalStock,
+    shirtAssigned,
+    bagAssigned,
+    shirtClaimed,
+    bagClaimed,
+    shirtRemaining,
+    bagRemaining,
+    totalAssigned,
+    totalRemaining,
+    speedSlotsTotal,
+    speedSlotsUsed,
+    speedSlotsRemaining,
+    rafflePoolCount,
+    raffleWinnersCount,
+    sizeDemand,
+  };
+}
+
+function pickAvailableItem(
+  preference: MerchItemType,
+  shirtRemaining: number,
+  bagRemaining: number
+): MerchItemType {
+  if (preference === 'polera' && shirtRemaining > 0) return 'polera';
+  if (preference === 'bolsa' && bagRemaining > 0) return 'bolsa';
+  if (shirtRemaining > 0) return 'polera';
+  if (bagRemaining > 0) return 'bolsa';
+  return '';
+}
+
+// =============================================================================
 // Validation Helpers (Synchronized with firebase-blueprint.json & firestore.rules)
 // =============================================================================
 
@@ -180,26 +360,66 @@ export function validateEventInput(input: EventFormInput): string | null {
   if (stock < 0 || stock > VALIDATION.MERCH_STOCK_MAX) {
     return 'El cupo de merch debe estar entre 0 (sin límite) y 100.000.';
   }
+  if (!input.requireScreenshot && !input.requireGithub && !input.requireDeploy) {
+    return 'Activa al menos un tipo de evidencia requerida (pantallazo, enlace de GitHub o deploy).';
+  }
   return null;
 }
 
-export function validateSubmissionInput(input: SubmissionFormInput): string | null {
+export function validateSubmissionInput(
+  input: SubmissionFormInput,
+  event?: Pick<EventItem, 'requireScreenshot' | 'requireGithub' | 'requireDeploy'> | null
+): string | null {
+  const requireScreenshot = event ? event.requireScreenshot : false;
+  const requireGithub = event ? event.requireGithub : false;
+  const requireDeploy = event ? event.requireDeploy : false;
+
   const githubUrl = normalizeUrlInput(input.githubUrl);
-  if (
-    githubUrl.length < VALIDATION.GITHUB_URL_MIN ||
-    githubUrl.length > VALIDATION.GITHUB_URL_MAX ||
-    !VALIDATION.GITHUB_URL_PATTERN.test(githubUrl)
-  ) {
-    return 'Ingresa un enlace válido de GitHub (ej. https://github.com/usuario/proyecto).';
-  }
   const deployUrl = normalizeUrlInput(input.deployUrl);
-  if (
-    deployUrl.length < VALIDATION.DEPLOY_URL_MIN ||
-    deployUrl.length > VALIDATION.DEPLOY_URL_MAX ||
-    !VALIDATION.DEPLOY_URL_PATTERN.test(deployUrl)
-  ) {
-    return 'Ingresa una URL pública válida de despliegue (ej. https://mi-app.vercel.app o https://mi-app.netlify.app).';
+  const screenshotDataUrl = (input.screenshotDataUrl ?? '').trim();
+
+  if (requireScreenshot && !screenshotDataUrl) {
+    return 'Adjunta el pantallazo (captura de pantalla) solicitado por el organizador.';
   }
+  if (screenshotDataUrl) {
+    if (
+      screenshotDataUrl.length > VALIDATION.SCREENSHOT_DATA_URL_MAX ||
+      !/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(screenshotDataUrl)
+    ) {
+      return 'La imagen adjunta no tiene un formato válido o supera el tamaño máximo permitido.';
+    }
+  }
+
+  if (requireGithub && !githubUrl) {
+    return 'Ingresa tu enlace de GitHub (perfil o repositorio).';
+  }
+  if (githubUrl) {
+    if (
+      githubUrl.length < VALIDATION.GITHUB_URL_MIN ||
+      githubUrl.length > VALIDATION.GITHUB_URL_MAX ||
+      !VALIDATION.GITHUB_URL_PATTERN.test(githubUrl)
+    ) {
+      return 'Ingresa un enlace válido de GitHub (ej. https://github.com/usuario o repositorio).';
+    }
+  }
+
+  if (requireDeploy && !deployUrl) {
+    return 'Ingresa una URL pública de despliegue (Vercel, Netlify o demo).';
+  }
+  if (deployUrl) {
+    if (
+      deployUrl.length < VALIDATION.DEPLOY_URL_MIN ||
+      deployUrl.length > VALIDATION.DEPLOY_URL_MAX ||
+      !VALIDATION.DEPLOY_URL_PATTERN.test(deployUrl)
+    ) {
+      return 'Ingresa una URL pública válida de despliegue (ej. https://mi-app.vercel.app).';
+    }
+  }
+
+  if (!githubUrl && !deployUrl && !screenshotDataUrl) {
+    return 'Debes adjuntar al menos un pantallazo, enlace de GitHub o enlace de deploy.';
+  }
+
   if (!Number.isInteger(input.feedbackRating) || input.feedbackRating < 1 || input.feedbackRating > 5) {
     return 'Selecciona una calificación del 1 al 5 para la jornada.';
   }
@@ -293,6 +513,14 @@ export async function createEvent(input: EventFormInput): Promise<string> {
   const validationError = validateEventInput({ ...input, slug });
   if (validationError) throw new Error(validationError);
 
+  const shirtStock = Math.max(0, Math.min(VALIDATION.ITEM_STOCK_MAX, Math.floor(input.shirtStock || 0)));
+  const bagStock = Math.max(0, Math.min(VALIDATION.ITEM_STOCK_MAX, Math.floor(input.bagStock || 0)));
+  const computedTotal = shirtStock + bagStock > 0 ? shirtStock + bagStock : Math.max(0, Math.min(VALIDATION.MERCH_STOCK_MAX, Math.floor(input.merchStock || 0)));
+  const speedWinnersCount = Math.max(
+    0,
+    Math.min(VALIDATION.SPEED_WINNERS_MAX, Math.floor(input.speedWinnersCount || 0))
+  );
+
   const path = `events/${slug}`;
   const ref = doc(db, 'events', slug);
 
@@ -307,7 +535,14 @@ export async function createEvent(input: EventFormInput): Promise<string> {
       title: input.title.trim().slice(0, VALIDATION.EVENT_TITLE_MAX),
       description: input.description.trim().slice(0, VALIDATION.EVENT_DESC_MAX),
       merchName: input.merchName.trim().slice(0, VALIDATION.MERCH_NAME_MAX),
-      merchStock: Math.max(0, Math.min(VALIDATION.MERCH_STOCK_MAX, Math.floor(input.merchStock || 0))),
+      merchStock: computedTotal,
+      shirtStock,
+      bagStock,
+      speedWinnersCount,
+      raffleEnabled: Boolean(input.raffleEnabled),
+      requireScreenshot: Boolean(input.requireScreenshot),
+      requireGithub: Boolean(input.requireGithub),
+      requireDeploy: Boolean(input.requireDeploy),
       eventDate: input.eventDate.trim().slice(0, VALIDATION.EVENT_DATE_MAX),
       location: input.location.trim().slice(0, VALIDATION.LOCATION_MAX),
       feedbackPrompt: input.feedbackPrompt.trim().slice(0, VALIDATION.FEEDBACK_PROMPT_MAX),
@@ -332,13 +567,28 @@ export async function updateEvent(
   const validationError = validateEventInput({ ...input, slug });
   if (validationError) throw new Error(validationError);
 
+  const shirtStock = Math.max(0, Math.min(VALIDATION.ITEM_STOCK_MAX, Math.floor(input.shirtStock || 0)));
+  const bagStock = Math.max(0, Math.min(VALIDATION.ITEM_STOCK_MAX, Math.floor(input.bagStock || 0)));
+  const computedTotal = shirtStock + bagStock > 0 ? shirtStock + bagStock : Math.max(0, Math.min(VALIDATION.MERCH_STOCK_MAX, Math.floor(input.merchStock || 0)));
+  const speedWinnersCount = Math.max(
+    0,
+    Math.min(VALIDATION.SPEED_WINNERS_MAX, Math.floor(input.speedWinnersCount || 0))
+  );
+
   const path = `events/${slug}`;
   try {
     await updateDoc(doc(db, 'events', slug), {
       title: input.title.trim().slice(0, VALIDATION.EVENT_TITLE_MAX),
       description: input.description.trim().slice(0, VALIDATION.EVENT_DESC_MAX),
       merchName: input.merchName.trim().slice(0, VALIDATION.MERCH_NAME_MAX),
-      merchStock: Math.max(0, Math.min(VALIDATION.MERCH_STOCK_MAX, Math.floor(input.merchStock || 0))),
+      merchStock: computedTotal,
+      shirtStock,
+      bagStock,
+      speedWinnersCount,
+      raffleEnabled: Boolean(input.raffleEnabled),
+      requireScreenshot: Boolean(input.requireScreenshot),
+      requireGithub: Boolean(input.requireGithub),
+      requireDeploy: Boolean(input.requireDeploy),
       eventDate: input.eventDate.trim().slice(0, VALIDATION.EVENT_DATE_MAX),
       location: input.location.trim().slice(0, VALIDATION.LOCATION_MAX),
       feedbackPrompt: input.feedbackPrompt.trim().slice(0, VALIDATION.FEEDBACK_PROMPT_MAX),
@@ -484,15 +734,21 @@ export async function submitProofOfWork(
     throw new Error('Debes iniciar sesión con Google para enviar tu avance.');
   }
 
+  const merchPreference = normalizeMerchItem(input.merchPreference);
+  const shirtSize: ShirtSize = merchPreference === 'polera' ? normalizeShirtSize(input.shirtSize) : '';
+
   const normalizedInput: SubmissionFormInput = {
     githubUrl: normalizeUrlInput(input.githubUrl).slice(0, VALIDATION.GITHUB_URL_MAX),
     deployUrl: normalizeUrlInput(input.deployUrl).slice(0, VALIDATION.DEPLOY_URL_MAX),
+    screenshotDataUrl: (input.screenshotDataUrl ?? '').trim(),
     feedbackRating: Math.max(1, Math.min(5, Math.round(input.feedbackRating))),
     feedbackText: input.feedbackText.trim().slice(0, VALIDATION.FEEDBACK_TEXT_MAX),
     notes: input.notes.trim().slice(0, VALIDATION.NOTES_MAX),
+    merchPreference,
+    shirtSize,
   };
 
-  const validationError = validateSubmissionInput(normalizedInput);
+  const validationError = validateSubmissionInput(normalizedInput, event);
   if (validationError) throw new Error(validationError);
 
   const submissionId = `${event.slug}__${user.uid}`;
@@ -513,9 +769,15 @@ export async function submitProofOfWork(
       userPhoto: (user.photoURL || '').slice(0, VALIDATION.USER_PHOTO_MAX),
       githubUrl: normalizedInput.githubUrl,
       deployUrl: normalizedInput.deployUrl,
+      screenshotDataUrl: normalizedInput.screenshotDataUrl ?? '',
       feedbackRating: normalizedInput.feedbackRating,
       feedbackText: normalizedInput.feedbackText,
       notes: normalizedInput.notes,
+      merchPreference,
+      shirtSize,
+      awardTier: 'none',
+      awardedItem: '',
+      awardRank: 0,
       passCode,
       status: 'pending',
       adminNote: '',
@@ -533,22 +795,29 @@ export async function submitProofOfWork(
 
 export async function resubmitProofOfWork(
   submissionId: string,
-  input: SubmissionFormInput
+  input: SubmissionFormInput,
+  event?: EventItem | null
 ): Promise<void> {
   const user = auth.currentUser;
   if (!user || !user.email) {
     throw new Error('Debes iniciar sesión con Google para actualizar tu avance.');
   }
 
+  const merchPreference = normalizeMerchItem(input.merchPreference);
+  const shirtSize: ShirtSize = merchPreference === 'polera' ? normalizeShirtSize(input.shirtSize) : '';
+
   const normalizedInput: SubmissionFormInput = {
     githubUrl: normalizeUrlInput(input.githubUrl).slice(0, VALIDATION.GITHUB_URL_MAX),
     deployUrl: normalizeUrlInput(input.deployUrl).slice(0, VALIDATION.DEPLOY_URL_MAX),
+    screenshotDataUrl: (input.screenshotDataUrl ?? '').trim(),
     feedbackRating: Math.max(1, Math.min(5, Math.round(input.feedbackRating))),
     feedbackText: input.feedbackText.trim().slice(0, VALIDATION.FEEDBACK_TEXT_MAX),
     notes: input.notes.trim().slice(0, VALIDATION.NOTES_MAX),
+    merchPreference,
+    shirtSize,
   };
 
-  const validationError = validateSubmissionInput(normalizedInput);
+  const validationError = validateSubmissionInput(normalizedInput, event);
   if (validationError) throw new Error(validationError);
 
   const path = `submissions/${submissionId}`;
@@ -561,9 +830,12 @@ export async function resubmitProofOfWork(
       userPhoto: (user.photoURL || '').slice(0, VALIDATION.USER_PHOTO_MAX),
       githubUrl: normalizedInput.githubUrl,
       deployUrl: normalizedInput.deployUrl,
+      screenshotDataUrl: normalizedInput.screenshotDataUrl ?? '',
       feedbackRating: normalizedInput.feedbackRating,
       feedbackText: normalizedInput.feedbackText,
       notes: normalizedInput.notes,
+      merchPreference,
+      shirtSize,
       status: 'pending',
       updatedAt: serverTimestamp(),
     });
@@ -572,48 +844,405 @@ export async function resubmitProofOfWork(
   }
 }
 
+async function upsertPublicCertificate(
+  sub: Submission,
+  event: EventItem | null,
+  awardTier: AwardTier,
+  awardedItem: MerchItemType,
+  awardRank: number
+): Promise<void> {
+  if (!sub.passCode || !VALIDATION.PASS_CODE_PATTERN.test(sub.passCode)) return;
+  const certRef = doc(db, 'certificates', sub.passCode);
+  try {
+    const existingSnap = await getDoc(certRef);
+    const existingIssuedAt = existingSnap.exists()
+      ? (existingSnap.data().issuedAt as CertificateRecord['issuedAt'])
+      : null;
+
+    await setDoc(certRef, {
+      passCode: sub.passCode,
+      eventId: sub.eventId,
+      eventTitle: (event?.title || sub.eventTitle || sub.eventId).slice(0, VALIDATION.EVENT_TITLE_MAX),
+      participantName: (sub.userName || 'Participante').slice(0, VALIDATION.USER_NAME_MAX),
+      merchName: (event?.merchName || sub.merchName || 'Merch').slice(0, VALIDATION.MERCH_NAME_MAX),
+      awardTier,
+      awardedItem,
+      awardRank: Math.max(0, Math.floor(awardRank)),
+      githubUrl: (sub.githubUrl || '').slice(0, VALIDATION.GITHUB_URL_MAX),
+      eventDate: (event?.eventDate || '').slice(0, VALIDATION.EVENT_DATE_MAX),
+      location: (event?.location || '').slice(0, VALIDATION.LOCATION_MAX),
+      isPublic: true,
+      issuedAt: existingIssuedAt ?? sub.reviewedAt ?? serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch {
+    // Non-blocking certificate ledger sync so primary approval never fails silently
+  }
+}
+
+async function removePublicCertificate(passCode: string): Promise<void> {
+  if (!passCode || !VALIDATION.PASS_CODE_PATTERN.test(passCode)) return;
+  try {
+    const certRef = doc(db, 'certificates', passCode);
+    const snap = await getDoc(certRef);
+    if (snap.exists()) {
+      await deleteDoc(certRef);
+    }
+  } catch {
+    // Non-blocking cleanup
+  }
+}
+
 export async function reviewSubmission(
   submissionId: string,
   nextStatus: 'pending' | 'approved' | 'changes_requested',
-  adminNote: string
-): Promise<void> {
+  adminNote: string,
+  options?: {
+    event?: EventItem | null;
+    eventSubmissions?: Submission[];
+    overrideAwardTier?: AwardTier;
+    overrideAwardedItem?: MerchItemType;
+  }
+): Promise<ReviewApprovalResult> {
   const user = auth.currentUser;
   if (!user || !user.email) throw new Error('Sesión administrativa requerida.');
 
   const path = `submissions/${submissionId}`;
   try {
-    await updateDoc(doc(db, 'submissions', submissionId), {
+    const subRef = doc(db, 'submissions', submissionId);
+    const subSnap = await getDoc(subRef);
+    if (!subSnap.exists()) {
+      throw new Error('La entrega ya no existe.');
+    }
+    const currentSub = mapSubmissionDoc(subSnap.id, subSnap.data() as Record<string, unknown>);
+
+    let eventObj = options?.event ?? null;
+    if (!eventObj && currentSub.eventId) {
+      const evSnap = await getDoc(doc(db, 'events', currentSub.eventId));
+      if (evSnap.exists()) {
+        eventObj = mapEventDoc(evSnap.id, evSnap.data() as Record<string, unknown>);
+      }
+    }
+
+    let awardTier: AwardTier = 'none';
+    let awardedItem: MerchItemType = '';
+    let awardRank = 0;
+
+    if (nextStatus === 'approved') {
+      let siblingSubs = options?.eventSubmissions;
+      if (!siblingSubs && currentSub.eventId) {
+        const siblingsSnap = await getDocs(
+          query(collection(db, 'submissions'), where('eventId', '==', currentSub.eventId))
+        );
+        siblingSubs = siblingsSnap.docs.map((d) =>
+          mapSubmissionDoc(d.id, d.data() as Record<string, unknown>)
+        );
+      }
+
+      const otherSubs = (siblingSubs ?? []).filter((s) => s.id !== currentSub.id);
+      const maxExistingRank = otherSubs.reduce((acc, s) => {
+        if (s.status === 'approved' || s.status === 'merch_claimed') {
+          return Math.max(acc, s.awardRank || 0);
+        }
+        return acc;
+      }, 0);
+
+      awardRank = currentSub.awardRank > 0 ? currentSub.awardRank : maxExistingRank + 1;
+
+      if (eventObj) {
+        const inv = computeEventInventory(eventObj, otherSubs);
+
+        if (options?.overrideAwardTier) {
+          awardTier = options.overrideAwardTier;
+        } else if (
+          currentSub.awardTier === 'speed_champion' ||
+          currentSub.awardTier === 'raffle_winner'
+        ) {
+          awardTier = currentSub.awardTier;
+        } else if (eventObj.raffleEnabled) {
+          if (
+            inv.speedSlotsRemaining > 0 &&
+            (!inv.hasItemizedStock || inv.totalRemaining > 0)
+          ) {
+            awardTier = 'speed_champion';
+          } else {
+            awardTier = 'raffle_pool';
+          }
+        } else if (inv.totalStock > 0 && inv.totalRemaining <= 0) {
+          // Even when raffle mode is off, participants who finish after direct merch runs out
+          // automatically enter the waiting list ('en espera')
+          awardTier = 'raffle_pool';
+        } else {
+          awardTier = 'none';
+        }
+
+        if (options?.overrideAwardedItem !== undefined) {
+          awardedItem = options.overrideAwardedItem;
+        } else if (awardTier === 'raffle_pool') {
+          awardedItem = '';
+        } else if (currentSub.awardedItem) {
+          awardedItem = currentSub.awardedItem;
+        } else if (inv.hasItemizedStock) {
+          awardedItem = pickAvailableItem(
+            currentSub.merchPreference,
+            inv.shirtRemaining,
+            inv.bagRemaining
+          );
+        } else {
+          awardedItem = currentSub.merchPreference;
+        }
+      } else {
+        awardTier = options?.overrideAwardTier ?? currentSub.awardTier;
+        awardedItem = options?.overrideAwardedItem ?? currentSub.awardedItem;
+      }
+    }
+
+    await updateDoc(subRef, {
       status: nextStatus,
       adminNote: adminNote.trim().slice(0, VALIDATION.ADMIN_NOTE_MAX),
       reviewedBy: user.email.toLowerCase().slice(0, VALIDATION.EMAIL_MAX),
       reviewedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
+      awardTier,
+      awardedItem,
+      awardRank,
     });
+
+    if (nextStatus === 'approved') {
+      await upsertPublicCertificate(currentSub, eventObj, awardTier, awardedItem, awardRank);
+    } else {
+      await removePublicCertificate(currentSub.passCode);
+    }
+
     const targetUserId = extractUserIdFromSubmissionId(submissionId);
     if (targetUserId) {
       await recomputeUserRanking(targetUserId, nextStatus !== 'approved');
     }
+
+    return { awardTier, awardedItem, awardRank };
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
-export async function confirmMerchDelivery(
+export async function updateSubmissionAward(
   submissionId: string,
-  adminNote?: string
+  patch: {
+    awardTier: AwardTier;
+    awardedItem: MerchItemType;
+    adminNote?: string;
+    event?: EventItem | null;
+  }
 ): Promise<void> {
   const user = auth.currentUser;
   if (!user || !user.email) throw new Error('Sesión administrativa requerida.');
 
   const path = `submissions/${submissionId}`;
   try {
-    await updateDoc(doc(db, 'submissions', submissionId), {
+    const subRef = doc(db, 'submissions', submissionId);
+    const snap = await getDoc(subRef);
+    if (!snap.exists()) throw new Error('Entrega no encontrada.');
+    const sub = mapSubmissionDoc(snap.id, snap.data() as Record<string, unknown>);
+
+    await updateDoc(subRef, {
+      status: sub.status === 'merch_claimed' ? 'merch_claimed' : 'approved',
+      adminNote: (patch.adminNote ?? sub.adminNote).trim().slice(0, VALIDATION.ADMIN_NOTE_MAX),
+      reviewedBy: user.email.toLowerCase().slice(0, VALIDATION.EMAIL_MAX),
+      reviewedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      awardTier: patch.awardTier,
+      awardedItem: patch.awardedItem,
+      awardRank: sub.awardRank,
+    });
+
+    await upsertPublicCertificate(
+      sub,
+      patch.event ?? null,
+      patch.awardTier,
+      patch.awardedItem,
+      sub.awardRank
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+function pickUnbiasedRandomIndex(length: number): number {
+  if (length <= 1) return 0;
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    const arr = new Uint32Array(1);
+    window.crypto.getRandomValues(arr);
+    return arr[0] % length;
+  }
+  return Math.floor(Math.random() * length);
+}
+
+/**
+ * Automatically builds the waiting list ('en espera') of participants who finished the challenge
+ * (status === 'approved') but did not receive direct merch.
+ */
+export function getWaitlistParticipants(
+  _event: EventItem,
+  eventSubmissions: Submission[]
+): Submission[] {
+  return eventSubmissions
+    .filter((s) => s.status === 'approved' && s.awardTier === 'raffle_pool')
+    .sort((a, b) => {
+      const rankA = a.awardRank > 0 ? a.awardRank : Number.MAX_SAFE_INTEGER;
+      const rankB = b.awardRank > 0 ? b.awardRank : Number.MAX_SAFE_INTEGER;
+      if (rankA !== rankB) return rankA - rankB;
+      const timeA = a.reviewedAt?.toMillis() ?? a.createdAt?.toMillis() ?? 0;
+      const timeB = b.reviewedAt?.toMillis() ?? b.createdAt?.toMillis() ?? 0;
+      return timeA - timeB;
+    });
+}
+
+/**
+ * Selects 1 random "Ganador Extra" from the automatic waitlist ('en espera').
+ * Works both when stock remains AND when nominal stock is already 0 (extra/bonus merch).
+ */
+export async function selectExtraWinner(
+  event: EventItem,
+  eventSubmissions: Submission[],
+  preferredItemOverride?: MerchItemType
+): Promise<RaffleDrawWinner | null> {
+  const user = auth.currentUser;
+  if (!user || !user.email) throw new Error('Sesión de organizador requerida.');
+
+  const waitlist = getWaitlistParticipants(event, eventSubmissions);
+  if (waitlist.length === 0) return null;
+
+  const chosen = waitlist[pickUnbiasedRandomIndex(waitlist.length)];
+  const inv = computeEventInventory(event, eventSubmissions);
+
+  let awardedItem: MerchItemType = '';
+  if (preferredItemOverride !== undefined) {
+    awardedItem = preferredItemOverride;
+  } else if (inv.hasItemizedStock && inv.totalRemaining > 0) {
+    awardedItem = pickAvailableItem(
+      chosen.merchPreference,
+      inv.shirtRemaining,
+      inv.bagRemaining
+    );
+  } else {
+    // Extra/bonus winner when nominal stock is exhausted: honor preference or general event merch
+    awardedItem = chosen.merchPreference;
+  }
+
+  const path = `submissions/${chosen.id}`;
+  try {
+    await updateDoc(doc(db, 'submissions', chosen.id), {
+      status: 'approved',
+      adminNote: chosen.adminNote,
+      reviewedBy: user.email.toLowerCase().slice(0, VALIDATION.EMAIL_MAX),
+      reviewedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      awardTier: 'raffle_winner',
+      awardedItem,
+      awardRank: chosen.awardRank,
+    });
+
+    await upsertPublicCertificate(chosen, event, 'raffle_winner', awardedItem, chosen.awardRank);
+    return { submission: chosen, awardedItem };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function drawRaffleWinners(
+  event: EventItem,
+  eventSubmissions: Submission[],
+  count: number
+): Promise<RaffleDrawWinner[]> {
+  const user = auth.currentUser;
+  if (!user || !user.email) throw new Error('Sesión administrativa requerida.');
+
+  const inv = computeEventInventory(event, eventSubmissions);
+  const pool = getWaitlistParticipants(event, eventSubmissions);
+
+  if (pool.length === 0) return [];
+
+  let shirtLeft = inv.hasItemizedStock ? inv.shirtRemaining : 0;
+  let bagLeft = inv.hasItemizedStock ? inv.bagRemaining : 0;
+  const maxAwards = inv.hasItemizedStock
+    ? Math.min(count, pool.length, shirtLeft + bagLeft)
+    : inv.totalStock > 0
+      ? Math.min(count, pool.length, inv.totalRemaining)
+      : Math.min(count, pool.length);
+
+  if (maxAwards <= 0) return [];
+
+  // Fisher-Yates unbiased shuffle using cryptographic randomness
+  const shuffled = [...pool];
+  for (let i = shuffled.length - 1; i > 0; i -= 1) {
+    const j = pickUnbiasedRandomIndex(i + 1);
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+
+  const chosen = shuffled.slice(0, maxAwards);
+  const winners: RaffleDrawWinner[] = [];
+
+  for (const sub of chosen) {
+    let awardedItem: MerchItemType = '';
+    if (inv.hasItemizedStock) {
+      awardedItem = pickAvailableItem(sub.merchPreference, shirtLeft, bagLeft);
+      if (awardedItem === 'polera') shirtLeft = Math.max(0, shirtLeft - 1);
+      else if (awardedItem === 'bolsa') bagLeft = Math.max(0, bagLeft - 1);
+    } else {
+      awardedItem = sub.merchPreference;
+    }
+
+    const subRef = doc(db, 'submissions', sub.id);
+    await updateDoc(subRef, {
+      status: 'approved',
+      adminNote: sub.adminNote,
+      reviewedBy: user.email.toLowerCase().slice(0, VALIDATION.EMAIL_MAX),
+      reviewedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      awardTier: 'raffle_winner',
+      awardedItem,
+      awardRank: sub.awardRank,
+    });
+
+    await upsertPublicCertificate(sub, event, 'raffle_winner', awardedItem, sub.awardRank);
+    winners.push({ submission: sub, awardedItem });
+  }
+
+  return winners;
+}
+
+export async function revokeRaffleWinner(
+  submissionId: string,
+  event?: EventItem | null
+): Promise<void> {
+  await updateSubmissionAward(submissionId, {
+    awardTier: 'raffle_pool',
+    awardedItem: '',
+    event,
+  });
+}
+
+export async function confirmMerchDelivery(
+  submissionId: string,
+  adminNote?: string,
+  awardedItemOverride?: MerchItemType
+): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !user.email) throw new Error('Sesión administrativa requerida.');
+
+  const path = `submissions/${submissionId}`;
+  try {
+    const updatePayload: Record<string, unknown> = {
       status: 'merch_claimed',
       adminNote: (adminNote ?? '').trim().slice(0, VALIDATION.ADMIN_NOTE_MAX),
       reviewedBy: user.email.toLowerCase().slice(0, VALIDATION.EMAIL_MAX),
       claimedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (awardedItemOverride !== undefined) {
+      updatePayload.awardedItem = awardedItemOverride;
+    }
+    await updateDoc(doc(db, 'submissions', submissionId), updatePayload);
     const targetUserId = extractUserIdFromSubmissionId(submissionId);
     if (targetUserId) {
       await recomputeUserRanking(targetUserId, true);
@@ -645,6 +1274,27 @@ export async function undoMerchDelivery(
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+// =============================================================================
+// Public Certificate Verification
+// =============================================================================
+
+export async function getPublicCertificateByPassCode(
+  rawPassCode: string
+): Promise<CertificateRecord | null> {
+  const clean = rawPassCode.trim().toUpperCase();
+  if (!VALIDATION.PASS_CODE_PATTERN.test(clean)) {
+    return null;
+  }
+  const path = `certificates/${clean}`;
+  try {
+    const snap = await getDoc(doc(db, 'certificates', clean));
+    if (!snap.exists()) return null;
+    return mapCertificateDoc(snap.id, snap.data() as Record<string, unknown>);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
   }
 }
 
@@ -829,7 +1479,6 @@ export async function syncRankingsFromSubmissions(allSubmissions: Submission[]):
       }
     }
 
-    // Remove stale ranking docs for users who no longer have any approved submissions
     for (const existingUid of existingByUser.keys()) {
       if (!byUser.has(existingUid)) {
         tasks.push(deleteDoc(doc(db, 'rankings', existingUid)));
@@ -858,10 +1507,16 @@ export function subscribeAdmins(
     (snap) => {
       const items: AdminMember[] = snap.docs.map((d) => {
         const data = d.data() as Record<string, unknown>;
+        const role: StaffRole = data.role === 'host' ? 'host' : 'admin';
+        const assignedEventIds = Array.isArray(data.assignedEventIds)
+          ? data.assignedEventIds.filter((s): s is string => typeof s === 'string' && s.length > 0)
+          : [];
         return {
           id: d.id,
           email: String(data.email ?? ''),
           displayName: String(data.displayName ?? ''),
+          role,
+          assignedEventIds,
           addedBy: String(data.addedBy ?? ''),
           addedByEmail: String(data.addedByEmail ?? ''),
           createdAt: (data.createdAt as AdminMember['createdAt']) ?? null,
@@ -879,7 +1534,12 @@ export function subscribeAdmins(
   );
 }
 
-export async function addAdminMember(emailInput: string, displayNameInput: string): Promise<void> {
+export async function addAdminMember(
+  emailInput: string,
+  displayNameInput: string,
+  role: StaffRole = 'host',
+  assignedEventIds: string[] = []
+): Promise<void> {
   const user = auth.currentUser;
   if (!user || !user.email) throw new Error('Sesión administrativa requerida.');
 
@@ -892,18 +1552,68 @@ export async function addAdminMember(emailInput: string, displayNameInput: strin
     throw new Error('Ingresa un correo electrónico válido.');
   }
 
+  const sanitizedAssigned =
+    role === 'host'
+      ? Array.from(
+          new Set(
+            assignedEventIds
+              .map((s) => s.trim().toLowerCase())
+              .filter((s) => VALIDATION.SLUG_PATTERN.test(s))
+          )
+        ).slice(0, 20)
+      : [];
+
   const adminId = emailToDocId(email);
   const path = `admins/${adminId}`;
   try {
     await setDoc(doc(db, 'admins', adminId), {
       email,
       displayName: displayNameInput.trim().slice(0, VALIDATION.USER_NAME_MAX),
+      role,
+      assignedEventIds: sanitizedAssigned,
       addedBy: user.uid,
       addedByEmail: user.email.toLowerCase().slice(0, VALIDATION.EMAIL_MAX),
       createdAt: serverTimestamp(),
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateAdminMemberRole(
+  adminId: string,
+  patch: {
+    role: StaffRole;
+    displayName?: string;
+    assignedEventIds?: string[];
+  }
+): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !user.email) throw new Error('Sesión administrativa requerida.');
+
+  const sanitizedAssigned =
+    patch.role === 'host'
+      ? Array.from(
+          new Set(
+            (patch.assignedEventIds ?? [])
+              .map((s) => s.trim().toLowerCase())
+              .filter((s) => VALIDATION.SLUG_PATTERN.test(s))
+          )
+        ).slice(0, 20)
+      : [];
+
+  const path = `admins/${adminId}`;
+  try {
+    const payload: Record<string, unknown> = {
+      role: patch.role,
+      assignedEventIds: sanitizedAssigned,
+    };
+    if (patch.displayName !== undefined) {
+      payload.displayName = patch.displayName.trim().slice(0, VALIDATION.USER_NAME_MAX);
+    }
+    await updateDoc(doc(db, 'admins', adminId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

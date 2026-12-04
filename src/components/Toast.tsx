@@ -61,23 +61,23 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`pointer-events-auto flex items-start gap-3 px-4 py-3 rounded-xl bg-[#161B22] shadow-lg text-sm text-[#F3F5F7] transition-all duration-150 border ${
+            className={`pointer-events-auto flex items-start gap-3 px-4 py-3 rounded-xl bg-[#1E2329] shadow-lg text-sm text-[#EAECEF] transition-all duration-150 border ${
               toast.variant === 'incoming'
-                ? 'border-[#A3E635]/60'
-                : 'border-[#2D3643]'
+                ? 'border-[#F0B90B]/60'
+                : 'border-[#3B424D]'
             }`}
           >
             {toast.variant === 'success' && (
-              <CheckCircle2 className="w-4 h-4 text-[#A3E635] shrink-0 mt-0.5" />
+              <CheckCircle2 className="w-4 h-4 text-[#0ECB81] shrink-0 mt-0.5" />
             )}
             {toast.variant === 'incoming' && (
-              <BellRing className="w-4 h-4 text-[#A3E635] shrink-0 mt-0.5" />
+              <BellRing className="w-4 h-4 text-[#F0B90B] shrink-0 mt-0.5" />
             )}
             {toast.variant === 'error' && (
-              <AlertCircle className="w-4 h-4 text-[#EF4444] shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 text-[#F6465D] shrink-0 mt-0.5" />
             )}
             {toast.variant === 'info' && (
-              <Info className="w-4 h-4 text-[#94A3B8] shrink-0 mt-0.5" />
+              <Info className="w-4 h-4 text-[#848E9C] shrink-0 mt-0.5" />
             )}
 
             <div className="flex-1 min-w-0 space-y-2">
@@ -89,7 +89,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                     toast.onAction?.();
                     dismiss(toast.id);
                   }}
-                  className="inline-flex items-center px-3 py-1 rounded-md bg-[#A3E635] text-[#090B0E] text-xs font-semibold hover:bg-[#bef264] transition-colors"
+                  className="inline-flex items-center px-3 py-1 rounded-md bg-[#F0B90B] text-[#0B0E11] text-xs font-semibold hover:bg-[#FCD535] transition-colors"
                 >
                   {toast.actionLabel}
                 </button>
@@ -100,7 +100,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => dismiss(toast.id)}
               aria-label="Cerrar notificación"
-              className="text-[#94A3B8] hover:text-[#F3F5F7] transition-colors shrink-0 p-0.5"
+              className="text-[#848E9C] hover:text-[#EAECEF] transition-colors shrink-0 p-0.5"
             >
               <X className="w-4 h-4" />
             </button>

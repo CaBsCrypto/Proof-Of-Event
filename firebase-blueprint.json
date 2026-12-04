@@ -2,7 +2,7 @@
   "entities": {
     "AdminMember": {
       "title": "AdminMember",
-      "description": "Authorized event organizer who can create events, review proof-of-work submissions, and validate merch handoff.",
+      "description": "Authorized staff member (Admin or Event Host) governing organizer RBAC and optional event-level scoping.",
       "type": "object",
       "properties": {
         "email": {
@@ -11,13 +11,22 @@
           "minLength": 5,
           "maxLength": 160,
           "pattern": "^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$",
-          "description": "Normalized lowercase organizer email address."
+          "description": "Normalized lowercase staff email address."
         },
         "displayName": {
           "type": "string",
           "minLength": 0,
           "maxLength": 100,
-          "description": "Optional label or name of the organizer."
+          "description": "Optional label or name of the organizer or host."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "host"],
+          "description": "Staff role: 'admin' (full control including team & deletes) or 'host' (event host managing assigned/created events)."
+        },
+        "assignedEventIds": {
+          "type": "array",
+          "description": "Bounded list (0 to 20) of event slugs assigned to a host. Empty array grants access to all events."
         },
         "addedBy": {
           "type": "string",
@@ -35,7 +44,7 @@
         "createdAt": {
           "type": "string",
           "format": "date-time",
-          "description": "Server timestamp when admin access was granted."
+          "description": "Server timestamp when staff access was granted."
         }
       },
       "required": ["email", "displayName", "addedBy", "addedByEmail", "createdAt"]
@@ -72,7 +81,35 @@
         },
         "merchStock": {
           "type": "integer",
-          "description": "Target merch inventory count (0 means unlimited)."
+          "description": "Target total merch inventory count (0 means unlimited)."
+        },
+        "shirtStock": {
+          "type": "integer",
+          "description": "Optional itemized stock count for t-shirts (poleras)."
+        },
+        "bagStock": {
+          "type": "integer",
+          "description": "Optional itemized stock count for tote bags (bolsas)."
+        },
+        "speedWinnersCount": {
+          "type": "integer",
+          "description": "Number of fastest validated attendees who unlock direct priority merch choice."
+        },
+        "raffleEnabled": {
+          "type": "boolean",
+          "description": "Whether remaining validated attendees enter the internal platform raffle for remaining stock."
+        },
+        "requireScreenshot": {
+          "type": "boolean",
+          "description": "Whether attendees must attach a screenshot (e.g. GitHub screenshot) as proof of work."
+        },
+        "requireGithub": {
+          "type": "boolean",
+          "description": "Whether attendees must provide a GitHub profile or repository URL."
+        },
+        "requireDeploy": {
+          "type": "boolean",
+          "description": "Whether attendees must provide a live deployment URL."
         },
         "eventDate": {
           "type": "string",
@@ -131,7 +168,7 @@
     },
     "Submission": {
       "title": "Submission",
-      "description": "Attendee proof-of-work submission linked to a specific event and Google account, powering the live digital merch pass.",
+      "description": "Attendee proof-of-work submission linked to a specific event and Google account, powering the live digital merch pass and raffle.",
       "type": "object",
       "properties": {
         "eventId": {
@@ -180,17 +217,23 @@
         },
         "githubUrl": {
           "type": "string",
-          "minLength": 12,
+          "minLength": 0,
           "maxLength": 300,
           "pattern": "^https://(www\\.)?github\\.com/[A-Za-z0-9_.-]+(/[A-Za-z0-9_./\\-?=&%#]*)?$",
-          "description": "GitHub repository or profile proof-of-work URL."
+          "description": "GitHub repository or profile proof-of-work URL, or empty if optional."
         },
         "deployUrl": {
           "type": "string",
-          "minLength": 10,
+          "minLength": 0,
           "maxLength": 300,
           "pattern": "^https?://[A-Za-z0-9.-]+\\.[A-Za-z]{2,}(/.*)?$",
-          "description": "Live deployment URL (Vercel, Netlify, or live demo)."
+          "description": "Live deployment URL (Vercel, Netlify, or live demo), or empty if optional."
+        },
+        "screenshotDataUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 450000,
+          "description": "Compressed image data URL of the attendee's proof-of-work screenshot (e.g. GitHub capture)."
         },
         "feedbackRating": {
           "type": "integer",
@@ -207,6 +250,30 @@
           "minLength": 0,
           "maxLength": 1000,
           "description": "Optional summary or technical notes about the work built."
+        },
+        "merchPreference": {
+          "type": "string",
+          "enum": ["", "polera", "bolsa"],
+          "description": "Attendee preferred merch item (polera or bolsa)."
+        },
+        "shirtSize": {
+          "type": "string",
+          "enum": ["", "S", "M", "L", "XL"],
+          "description": "Attendee preferred t-shirt size when selecting polera."
+        },
+        "awardTier": {
+          "type": "string",
+          "enum": ["none", "speed_champion", "raffle_pool", "raffle_winner"],
+          "description": "Admin-assigned reward track: speed champion, raffle pool ticket, raffle winner, or classic."
+        },
+        "awardedItem": {
+          "type": "string",
+          "enum": ["", "polera", "bolsa"],
+          "description": "Admin-assigned merch item reserved for this attendee."
+        },
+        "awardRank": {
+          "type": "integer",
+          "description": "Chronological validated completion rank for this event (1 = fastest)."
         },
         "passCode": {
           "type": "string",
@@ -404,6 +471,107 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "CertificateRecord": {
+      "title": "CertificateRecord",
+      "description": "Public, PII-free verification record for an officially approved Proof of Work participation certificate, keyed by passCode.",
+      "type": "object",
+      "properties": {
+        "passCode": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 12,
+          "pattern": "^POW-[A-Z0-9]{4,8}$",
+          "description": "Unique verification pass code matching the document ID."
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9\\-]+$",
+          "description": "Slug of the event."
+        },
+        "eventTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Title of the completed event."
+        },
+        "participantName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Verified display name of the certificate holder."
+        },
+        "merchName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Event merch title."
+        },
+        "awardTier": {
+          "type": "string",
+          "enum": ["none", "speed_champion", "raffle_pool", "raffle_winner"],
+          "description": "Award distinction earned during the event."
+        },
+        "awardedItem": {
+          "type": "string",
+          "enum": ["", "polera", "bolsa"],
+          "description": "Assigned merch item if won."
+        },
+        "awardRank": {
+          "type": "integer",
+          "description": "Chronological validated completion rank."
+        },
+        "githubUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Public GitHub repository proof URL."
+        },
+        "eventDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "Date label of the event."
+        },
+        "location": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Venue or city of the event."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Explicit public verification flag."
+        },
+        "issuedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the participation certificate was issued."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        }
+      },
+      "required": [
+        "passCode",
+        "eventId",
+        "eventTitle",
+        "participantName",
+        "merchName",
+        "awardTier",
+        "awardedItem",
+        "awardRank",
+        "githubUrl",
+        "eventDate",
+        "location",
+        "isPublic",
+        "issuedAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -426,6 +594,10 @@
     "/profiles/{userId}": {
       "schema": { "$ref": "#/entities/AttendeeProfile" },
       "description": "Attendee-owned professional profile (GitHub handle, portfolio URL, headline) readable by owner and verified admins."
+    },
+    "/certificates/{passCode}": {
+      "schema": { "$ref": "#/entities/CertificateRecord" },
+      "description": "Public, PII-free certificate verification ledger managed exclusively by verified admins."
     }
   }
 }

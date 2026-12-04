@@ -2,32 +2,49 @@ import { useCallback, useEffect, useState } from 'react';
 import { Loader2, LogIn, ShieldAlert } from 'lucide-react';
 import { AdminDashboard } from '@/src/components/AdminDashboard';
 import { AttendeeEventView } from '@/src/components/AttendeeEventView';
+import { CertificateVerificationView } from '@/src/components/CertificateVerificationView';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { HomePortal } from '@/src/components/HomePortal';
 import { ToastProvider } from '@/src/components/Toast';
 import { AuthProvider, useAuth } from '@/src/context/AuthContext';
 import { OfflineSyncProvider } from '@/src/context/OfflineSyncContext';
+import { subscribeActiveEvents } from '@/src/lib/firestoreService';
+import { getAllCachedEventSnapshots } from '@/src/lib/offlineDb';
 
 type RouteState =
-  | { view: 'home' }
+  | { view: 'direct' }
+  | { view: 'portal' }
   | { view: 'admin' }
-  | { view: 'event'; slug: string };
+  | { view: 'event'; slug: string }
+  | { view: 'verify'; passCode: string };
 
 function readRouteFromUrl(): RouteState {
   const params = new URLSearchParams(window.location.search);
+  const verifyCode = params.get('verify')?.trim().toUpperCase();
+  if (verifyCode) {
+    return { view: 'verify', passCode: verifyCode };
+  }
   const eventSlug = params.get('event')?.trim().toLowerCase();
   if (eventSlug) {
     return { view: 'event', slug: eventSlug };
   }
-  if (params.get('view') === 'admin' || window.location.hash === '#admin') {
+  const viewParam = params.get('view')?.trim().toLowerCase();
+  if (viewParam === 'admin' || viewParam === 'host' || window.location.hash === '#admin') {
     return { view: 'admin' };
   }
-  return { view: 'home' };
+  if (viewParam === 'portal') {
+    return { view: 'portal' };
+  }
+  return { view: 'direct' };
 }
 
 function AppRouter() {
-  const { user, authReady, isAdmin, signingIn, loginWithGoogle } = useAuth();
+  const { user, authReady, isStaff, signingIn, loginWithGoogle } = useAuth();
   const [route, setRoute] = useState<RouteState>(() => readRouteFromUrl());
+  const [directEventSlug, setDirectEventSlug] = useState<string | null>(null);
+  const [directResolving, setDirectResolving] = useState<boolean>(
+    () => readRouteFromUrl().view === 'direct'
+  );
 
   useEffect(() => {
     const onPopState = () => {
@@ -37,9 +54,51 @@ function AppRouter() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const navigateHome = useCallback(() => {
-    window.history.pushState({}, '', '/');
-    setRoute({ view: 'home' });
+  // Direct-to-task entry: when visiting bare '/', jump straight into the active event's submission form
+  useEffect(() => {
+    if (route.view !== 'direct') {
+      setDirectResolving(false);
+      return;
+    }
+
+    let active = true;
+    setDirectResolving(true);
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      void getAllCachedEventSnapshots().then((cached) => {
+        if (!active) return;
+        const firstActive = cached.find((c) => c.status === 'active');
+        setDirectEventSlug(firstActive?.slug ?? null);
+        setDirectResolving(false);
+      });
+    }
+
+    const unsub = subscribeActiveEvents(
+      (list) => {
+        if (!active) return;
+        setDirectEventSlug(list[0]?.slug ?? null);
+        setDirectResolving(false);
+      },
+      () => {
+        if (!active) return;
+        void getAllCachedEventSnapshots().then((cached) => {
+          if (!active) return;
+          const firstActive = cached.find((c) => c.status === 'active');
+          setDirectEventSlug(firstActive?.slug ?? null);
+          setDirectResolving(false);
+        });
+      }
+    );
+
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [route.view]);
+
+  const navigatePortal = useCallback(() => {
+    window.history.pushState({}, '', '/?view=portal');
+    setRoute({ view: 'portal' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -57,11 +116,29 @@ function AppRouter() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
+  const navigateVerify = useCallback((passCode: string) => {
+    const clean = passCode.trim().toUpperCase();
+    if (!clean) return;
+    window.history.pushState({}, '', `/?verify=${encodeURIComponent(clean)}`);
+    setRoute({ view: 'verify', passCode: clean });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  if (route.view === 'verify') {
+    return (
+      <CertificateVerificationView
+        initialPassCode={route.passCode}
+        onNavigateHome={navigatePortal}
+        onVerifyAnother={navigateVerify}
+      />
+    );
+  }
+
   if (route.view === 'event') {
     return (
       <AttendeeEventView
         eventSlug={route.slug}
-        onNavigateHome={navigateHome}
+        onNavigateHome={navigatePortal}
         onOpenAdmin={navigateAdmin}
       />
     );
@@ -70,8 +147,8 @@ function AppRouter() {
   if (route.view === 'admin') {
     if (!authReady) {
       return (
-        <div className="min-h-screen bg-[#090B0E] text-[#F3F5F7] flex items-center justify-center gap-3 text-sm text-[#94A3B8]">
-          <Loader2 className="w-4 h-4 animate-spin text-[#A3E635]" />
+        <div className="min-h-screen bg-[#0B0E11] text-[#EAECEF] flex items-center justify-center gap-3 text-sm text-[#848E9C]">
+          <Loader2 className="w-4 h-4 animate-spin text-[#F0B90B]" />
           Verificando permisos de administrador...
         </div>
       );
@@ -79,12 +156,12 @@ function AppRouter() {
 
     if (!user) {
       return (
-        <div className="min-h-screen bg-[#090B0E] text-[#F3F5F7] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-[#11151B] border border-[#242B35] rounded-2xl p-6 sm:p-8 space-y-5">
-            <h1 className="font-display text-2xl font-bold text-[#F3F5F7]">
+        <div className="min-h-screen bg-[#0B0E11] text-[#EAECEF] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-[#181A20] border border-[#2B3139] rounded-2xl p-6 sm:p-8 space-y-5">
+            <h1 className="font-display text-2xl font-bold text-[#EAECEF]">
               Acceso al Panel Admin
             </h1>
-            <p className="text-sm text-[#9CA3AF] leading-relaxed">
+            <p className="text-sm text-[#848E9C] leading-relaxed">
               Inicia sesión con tu cuenta de Google autorizada para crear eventos, proyectar
               códigos QR y confirmar entregas de merch.
             </p>
@@ -93,7 +170,7 @@ function AppRouter() {
                 type="button"
                 onClick={() => void loginWithGoogle()}
                 disabled={signingIn}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 min-h-[46px] rounded-xl bg-[#A3E635] text-[#090B0E] text-sm font-semibold hover:bg-[#bef264] transition-colors disabled:opacity-60"
+                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 min-h-[46px] rounded-xl bg-[#F0B90B] text-[#0B0E11] text-sm font-semibold hover:bg-[#FCD535] transition-colors disabled:opacity-60"
               >
                 {signingIn ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -104,10 +181,10 @@ function AppRouter() {
               </button>
               <button
                 type="button"
-                onClick={navigateHome}
-                className="px-4 py-3 min-h-[46px] rounded-xl border border-[#242B35] text-sm font-medium text-[#9CA3AF] hover:text-[#F3F5F7] transition-colors"
+                onClick={navigatePortal}
+                className="px-4 py-3 min-h-[46px] rounded-xl border border-[#2B3139] text-sm font-medium text-[#848E9C] hover:text-[#EAECEF] transition-colors"
               >
-                Inicio
+                Portal
               </button>
             </div>
           </div>
@@ -115,27 +192,28 @@ function AppRouter() {
       );
     }
 
-    if (!isAdmin) {
+    if (!isStaff) {
       return (
-        <div className="min-h-screen bg-[#090B0E] text-[#F3F5F7] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-[#11151B] border border-[#242B35] rounded-2xl p-6 sm:p-8 space-y-5">
+        <div className="min-h-screen bg-[#0B0E11] text-[#EAECEF] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-[#181A20] border border-[#2B3139] rounded-2xl p-6 sm:p-8 space-y-5">
             <div className="flex items-center gap-2.5 text-[#F59E0B]">
               <ShieldAlert className="w-5 h-5 shrink-0" />
-              <h1 className="font-display text-lg font-bold text-[#F3F5F7]">
-                Acceso restringido a organizadores
+              <h1 className="font-display text-lg font-bold text-[#EAECEF]">
+                Acceso restringido a Admins y Hosts
               </h1>
             </div>
-            <p className="text-sm text-[#9CA3AF] leading-relaxed">
-              La cuenta <span className="text-[#F3F5F7] font-mono">{user.email}</span> no está
-              autorizada como administradora. Pide al organizador principal que agregue tu correo
-              en la sección Equipo Admin.
+            <p className="text-sm text-[#848E9C] leading-relaxed">
+              La cuenta <span className="text-[#EAECEF] font-mono">{user.email}</span> tiene rol de{' '}
+              <span className="text-[#EAECEF]">Participante de evento</span>. Pide a un
+              administrador que te autorice como <span className="text-[#EAECEF]">Host de evento</span>{' '}
+              o <span className="text-[#EAECEF]">Administrador</span> en Equipo y roles.
             </p>
             <button
               type="button"
-              onClick={navigateHome}
-              className="w-full px-4 py-2.5 min-h-[44px] rounded-xl bg-[#A3E635] text-[#090B0E] text-sm font-semibold hover:bg-[#bef264] transition-colors"
+              onClick={navigatePortal}
+              className="w-full px-4 py-2.5 min-h-[44px] rounded-xl bg-[#F0B90B] text-[#0B0E11] text-sm font-semibold hover:bg-[#FCD535] transition-colors"
             >
-              Volver a la portada
+              Volver al portal
             </button>
           </div>
         </div>
@@ -144,10 +222,31 @@ function AppRouter() {
 
     return (
       <AdminDashboard
-        onNavigateHome={navigateHome}
+        onNavigateHome={navigatePortal}
         onOpenEventAsAttendee={navigateEvent}
       />
     );
+  }
+
+  if (route.view === 'direct') {
+    if (directResolving) {
+      return (
+        <div className="min-h-screen bg-[#0B0E11] text-[#EAECEF] flex items-center justify-center gap-3 text-sm text-[#848E9C]">
+          <Loader2 className="w-4 h-4 animate-spin text-[#F0B90B]" />
+          Cargando tarea del evento...
+        </div>
+      );
+    }
+
+    if (directEventSlug) {
+      return (
+        <AttendeeEventView
+          eventSlug={directEventSlug}
+          onNavigateHome={navigatePortal}
+          onOpenAdmin={navigateAdmin}
+        />
+      );
+    }
   }
 
   return (

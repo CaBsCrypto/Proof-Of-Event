@@ -1,6 +1,6 @@
 import type { Timestamp } from 'firebase/firestore';
 import type { AttendeeProfile, Submission } from '@/src/types';
-import { STATUS_META, VALIDATION } from '@/src/types';
+import { AWARD_TIER_META, MERCH_ITEM_LABEL, STATUS_META, VALIDATION } from '@/src/types';
 
 export function emailToDocId(email: string): string {
   return email
@@ -39,6 +39,45 @@ export function buildEventShareUrl(slug: string): string {
   return `${origin}/?event=${encodeURIComponent(slug)}`;
 }
 
+export function buildCertificateVerifyUrl(passCode: string): string {
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  return `${origin}/?verify=${encodeURIComponent(passCode.trim().toUpperCase())}`;
+}
+
+export function parseScannedPassCode(raw: string): { passCode: string; eventId?: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { passCode: '' };
+
+  // Format 1: POWPASS:<eventId>:<passCode>
+  if (/^POWPASS:/i.test(trimmed)) {
+    const parts = trimmed.split(':');
+    const code = (parts[parts.length - 1] ?? '').trim().toUpperCase();
+    const eventId = parts.length >= 3 ? parts[1].trim().toLowerCase() : undefined;
+    return { passCode: code, eventId };
+  }
+
+  // Format 2: Certificate verification URL (/?verify=POW-XXXX)
+  if (trimmed.includes('verify=')) {
+    try {
+      const parsed = new URL(trimmed.startsWith('http') ? trimmed : `https://example.com/${trimmed}`);
+      const verifyParam = parsed.searchParams.get('verify')?.trim().toUpperCase();
+      if (verifyParam) {
+        return { passCode: verifyParam };
+      }
+    } catch {
+      // Fall through to regex extraction
+    }
+  }
+
+  // Format 3: Embedded POW-XXXXXX code anywhere in text
+  const match = trimmed.toUpperCase().match(/POW-[A-Z0-9]{4,8}/);
+  if (match) {
+    return { passCode: match[0] };
+  }
+
+  return { passCode: trimmed.toUpperCase() };
+}
+
 export function normalizeUrlInput(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return '';
@@ -71,6 +110,67 @@ export function formatPortfolioHost(url: string): string {
     return `${host}${path}`;
   } catch {
     return url.replace(/^https?:\/\/(www\.)?/i, '');
+  }
+}
+
+export async function compressImageToDataUrl(
+  file: File,
+  maxDimension = 1280,
+  maxLength = 340000
+): Promise<string> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Selecciona un archivo de imagen válido (PNG, JPG o WebP).');
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('No se pudo leer la imagen seleccionada.'));
+      el.src = objectUrl;
+    });
+
+    const scale = Math.min(1, maxDimension / Math.max(img.width || 1, img.height || 1));
+    let width = Math.max(1, Math.round(img.width * scale));
+    let height = Math.max(1, Math.round(img.height * scale));
+
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('No se pudo procesar la captura en este navegador.');
+    }
+
+    const encodeAt = (w: number, h: number, quality: number): string => {
+      canvas.width = w;
+      canvas.height = h;
+      ctx.fillStyle = '#0B0E11';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      return canvas.toDataURL('image/jpeg', quality);
+    };
+
+    const qualities = [0.82, 0.72, 0.62, 0.52, 0.42];
+    for (const q of qualities) {
+      const candidate = encodeAt(width, height, q);
+      if (candidate.length <= maxLength) {
+        return candidate;
+      }
+    }
+
+    // If still too large, downscale dimensions once more
+    width = Math.max(1, Math.round(width * 0.72));
+    height = Math.max(1, Math.round(height * 0.72));
+    const fallback = encodeAt(width, height, 0.55);
+    if (fallback.length <= VALIDATION.SCREENSHOT_DATA_URL_MAX) {
+      return fallback;
+    }
+
+    throw new Error(
+      'La captura pesa demasiado incluso comprimida. Intenta recortarla o subir una imagen más ligera.'
+    );
+  } finally {
+    URL.revokeObjectURL(objectUrl);
   }
 }
 
@@ -139,9 +239,15 @@ export function exportSubmissionsToCsv(
     'Usuario GitHub',
     'Portafolio',
     'Estado Aprobacion Pase Digital',
+    'Modalidad Premio',
+    'Posicion Velocidad',
+    'Preferencia Merch',
+    'Talla Polera',
+    'Item Asignado',
     'Codigo Pase',
     'Evento',
     'Merch',
+    'Adjunto Pantallazo',
     'GitHub',
     'Deploy / Demo',
     'Calificacion (1-5)',
@@ -161,9 +267,15 @@ export function exportSubmissionsToCsv(
       profile?.githubUsername ? `@${profile.githubUsername}` : '',
       profile?.portfolioUrl ?? '',
       STATUS_META[s.status].label,
+      AWARD_TIER_META[s.awardTier].label,
+      s.awardRank > 0 ? `#${s.awardRank}` : '',
+      MERCH_ITEM_LABEL[s.merchPreference],
+      s.shirtSize,
+      MERCH_ITEM_LABEL[s.awardedItem],
       s.passCode,
       s.eventTitle,
       s.merchName,
+      s.screenshotDataUrl ? 'Sí' : 'No',
       s.githubUrl,
       s.deployUrl,
       s.feedbackRating,

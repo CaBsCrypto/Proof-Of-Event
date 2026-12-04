@@ -9,6 +9,13 @@ export interface CachedEventSnapshot {
   description: string;
   merchName: string;
   merchStock: number;
+  shirtStock?: number;
+  bagStock?: number;
+  speedWinnersCount?: number;
+  raffleEnabled?: boolean;
+  requireScreenshot?: boolean;
+  requireGithub?: boolean;
+  requireDeploy?: boolean;
   eventDate: string;
   location: string;
   feedbackPrompt: string;

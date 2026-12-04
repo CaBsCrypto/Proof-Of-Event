@@ -1,7 +1,8 @@
 import { jsPDF } from 'jspdf';
 import QRCode from 'qrcode';
 import type { Timestamp } from 'firebase/firestore';
-import type { AttendeeProfile, EventItem, Submission } from '@/src/types';
+import type { AttendeeProfile, AwardTier, EventItem, Submission } from '@/src/types';
+import { buildCertificateVerifyUrl } from '@/src/lib/utils';
 
 export interface CertificateData {
   participantName: string;
@@ -14,6 +15,8 @@ export interface CertificateData {
   githubUsername?: string;
   githubRepoUrl?: string;
   merchName?: string;
+  awardTier?: AwardTier;
+  awardRank?: number;
 }
 
 const CANVAS_WIDTH = 1754; // A4 landscape @ 150 DPI
@@ -52,6 +55,8 @@ export function buildCertificateData(
     githubUsername: profile?.githubUsername || undefined,
     githubRepoUrl: submission.githubUrl || undefined,
     merchName: submission.merchName || event?.merchName || undefined,
+    awardTier: submission.awardTier,
+    awardRank: submission.awardRank,
   };
 }
 
@@ -157,7 +162,7 @@ export async function renderCertificateCanvas(data: CertificateData): Promise<HT
   const monoFont = '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace';
 
   // 1. Deep obsidian backdrop
-  ctx.fillStyle = '#090B0E';
+  ctx.fillStyle = '#0B0E11';
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
   // Subtle top-right ambient radial light (restrained, editorial dark surface)
@@ -169,8 +174,8 @@ export async function renderCertificateCanvas(data: CertificateData): Promise<HT
     180,
     780
   );
-  ambient.addColorStop(0, 'rgba(163, 230, 53, 0.09)');
-  ambient.addColorStop(0.5, 'rgba(163, 230, 53, 0.025)');
+  ambient.addColorStop(0, 'rgba(240, 185, 11, 0.09)');
+  ambient.addColorStop(0.5, 'rgba(240, 185, 11, 0.025)');
   ambient.addColorStop(1, 'rgba(9, 11, 14, 0)');
   ctx.fillStyle = ambient;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
@@ -183,10 +188,10 @@ export async function renderCertificateCanvas(data: CertificateData): Promise<HT
   const cardH = CANVAS_HEIGHT - pad * 2;
 
   drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, 28);
-  ctx.fillStyle = '#11151B';
+  ctx.fillStyle = '#181A20';
   ctx.fill();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = '#242B35';
+  ctx.strokeStyle = '#2B3139';
   ctx.stroke();
 
   // Subtle dot-matrix grid inside card
@@ -204,14 +209,14 @@ export async function renderCertificateCanvas(data: CertificateData): Promise<HT
   }
 
   // Crisp top lime edge bar (subtle 4px precision strip)
-  ctx.fillStyle = '#A3E635';
+  ctx.fillStyle = '#F0B90B';
   ctx.fillRect(cardX, cardY, cardW, 5);
   ctx.restore();
 
   // Corner registration brackets inside frame
   const bracketInset = 32;
   const bracketLen = 28;
-  ctx.strokeStyle = 'rgba(163, 230, 53, 0.55)';
+  ctx.strokeStyle = 'rgba(240, 185, 11, 0.55)';
   ctx.lineWidth = 2.5;
   const bx1 = cardX + bracketInset;
   const by1 = cardY + bracketInset;
@@ -247,31 +252,53 @@ export async function renderCertificateCanvas(data: CertificateData): Promise<HT
   const innerRight = cardX + cardW - 96;
   const contentWidth = innerRight - innerX;
 
-  // 3. Header Band
+  // 3. Header Band with BNB-style geometric diamond emblem
   const headerY = cardY + 116;
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
 
+  // Geometric diamond emblem
+  const emblemCx = innerX + 20;
+  const emblemCy = headerY - 12;
+  ctx.save();
+  ctx.fillStyle = '#F0B90B';
+  // Outer rotated diamond ring
+  ctx.translate(emblemCx, emblemCy);
+  ctx.rotate(Math.PI / 4);
+  ctx.strokeStyle = '#F0B90B';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(-12, -12, 24, 24);
+  // Inner solid diamond core
+  ctx.fillRect(-5, -5, 10, 10);
+  ctx.restore();
+
+  const brandX = innerX + 52;
   ctx.font = `700 34px ${displayFont}`;
-  ctx.fillStyle = '#F3F5F7';
+  ctx.fillStyle = '#EAECEF';
   const brandText = 'PoW Pass';
-  ctx.fillText(brandText, innerX, headerY);
+  ctx.fillText(brandText, brandX, headerY);
 
   const brandW = ctx.measureText(brandText).width;
   ctx.font = `500 22px ${bodyFont}`;
-  ctx.fillStyle = '#64748B';
-  ctx.fillText('·', innerX + brandW + 18, headerY - 2);
-  ctx.fillStyle = '#94A3B8';
-  ctx.fillText('Certificado oficial de participación', innerX + brandW + 42, headerY - 2);
+  ctx.fillStyle = '#5E6673';
+  ctx.fillText('·', brandX + brandW + 18, headerY - 2);
+  ctx.fillStyle = '#848E9C';
+  ctx.fillText('Certificado oficial de participación', brandX + brandW + 42, headerY - 2);
 
-  // Right side: Verification pass code
+  // Right side: Verification pass code & optional Speed Champion / Raffle badge
   ctx.textAlign = 'right';
   ctx.font = `600 22px ${monoFont}`;
-  ctx.fillStyle = '#A3E635';
-  ctx.fillText(`CÓDIGO · ${data.passCode}`, innerRight, headerY - 2);
+  ctx.fillStyle = '#F0B90B';
+  const tierSuffix =
+    data.awardTier === 'speed_champion'
+      ? ` · VELOCIDAD #${data.awardRank || 1}`
+      : data.awardTier === 'raffle_winner'
+        ? ' · GANADOR LOTERÍA'
+        : '';
+  ctx.fillText(`CÓDIGO · ${data.passCode}${tierSuffix}`, innerRight, headerY - 2);
 
   // Header divider
-  ctx.strokeStyle = '#242B35';
+  ctx.strokeStyle = '#2B3139';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(innerX, headerY + 34);
@@ -283,7 +310,7 @@ export async function renderCertificateCanvas(data: CertificateData): Promise<HT
   const bodyStartY = headerY + 128;
 
   ctx.font = `500 24px ${bodyFont}`;
-  ctx.fillStyle = '#94A3B8';
+  ctx.fillStyle = '#848E9C';
   ctx.fillText('Se certifica con mérito Proof of Work que', innerX, bodyStartY);
 
   // Participant Name (auto-fit between 52px and 78px)
@@ -295,7 +322,7 @@ export async function renderCertificateCanvas(data: CertificateData): Promise<HT
   }
   const nameLines = wrapTextLines(ctx, data.participantName, contentWidth, 2);
   let cursorY = bodyStartY + 86;
-  ctx.fillStyle = '#F3F5F7';
+  ctx.fillStyle = '#EAECEF';
   for (const line of nameLines) {
     ctx.fillText(line, innerX, cursorY);
     cursorY += nameFontSize + 10;
@@ -303,7 +330,7 @@ export async function renderCertificateCanvas(data: CertificateData): Promise<HT
 
   // Crisp lime accent rule under name
   const ruleY = cursorY - nameFontSize + 16;
-  ctx.fillStyle = '#A3E635';
+  ctx.fillStyle = '#F0B90B';
   ctx.fillRect(innerX, ruleY, 132, 4);
 
   // Optional GitHub / repo identity line
@@ -316,14 +343,14 @@ export async function renderCertificateCanvas(data: CertificateData): Promise<HT
   let statementY = ruleY + 54;
   if (identityParts.length > 0) {
     ctx.font = `500 20px ${monoFont}`;
-    ctx.fillStyle = '#94A3B8';
+    ctx.fillStyle = '#848E9C';
     ctx.fillText(identityParts.join('  ·  '), innerX, ruleY + 38);
     statementY = ruleY + 96;
   }
 
   // Completion statement
   ctx.font = `400 24px ${bodyFont}`;
-  ctx.fillStyle = '#CBD5E1';
+  ctx.fillStyle = '#B7BDC6';
   const statementLines = wrapTextLines(
     ctx,
     'completó y obtuvo la aprobación oficial de todas las tareas prácticas y evidencia técnica requeridas en el evento:',
@@ -344,7 +371,7 @@ export async function renderCertificateCanvas(data: CertificateData): Promise<HT
   }
   const eventLines = wrapTextLines(ctx, data.eventTitle, contentWidth, 2);
   let eventY = statementY + 46;
-  ctx.fillStyle = '#A3E635';
+  ctx.fillStyle = '#F0B90B';
   for (const line of eventLines) {
     ctx.fillText(line, innerX, eventY);
     eventY += eventFontSize + 10;
@@ -352,7 +379,7 @@ export async function renderCertificateCanvas(data: CertificateData): Promise<HT
 
   // 5. Footer Verification Bar
   const footerTopY = cardY + cardH - 252;
-  ctx.strokeStyle = '#242B35';
+  ctx.strokeStyle = '#2B3139';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(innerX, footerTopY);
@@ -369,13 +396,13 @@ export async function renderCertificateCanvas(data: CertificateData): Promise<HT
   ctx.fill();
 
   const qrCanvas = document.createElement('canvas');
-  const qrPayload = `POWPASS:${data.eventSlug}:${data.passCode}`;
+  const qrPayload = buildCertificateVerifyUrl(data.passCode);
   await QRCode.toCanvas(qrCanvas, qrPayload, {
     width: 146,
     margin: 1,
     errorCorrectionLevel: 'M',
     color: {
-      dark: '#090B0E',
+      dark: '#0B0E11',
       light: '#FFFFFF',
     },
   });
@@ -383,8 +410,8 @@ export async function renderCertificateCanvas(data: CertificateData): Promise<HT
 
   ctx.textAlign = 'center';
   ctx.font = `600 15px ${monoFont}`;
-  ctx.fillStyle = '#94A3B8';
-  ctx.fillText(data.passCode, qrBoxX + qrBoxSize / 2, qrBoxY + qrBoxSize + 24);
+  ctx.fillStyle = '#848E9C';
+  ctx.fillText(`VERIFICAR · ${data.passCode}`, qrBoxX + qrBoxSize / 2, qrBoxY + qrBoxSize + 24);
 
   // Left & Middle Footer Metadata Columns
   ctx.textAlign = 'left';
@@ -400,29 +427,29 @@ export async function renderCertificateCanvas(data: CertificateData): Promise<HT
 
   // Column 1: Fecha
   ctx.font = `500 17px ${bodyFont}`;
-  ctx.fillStyle = '#64748B';
+  ctx.fillStyle = '#5E6673';
   ctx.fillText('Fecha de emisión', metaCol1X, labelY);
   ctx.font = `600 22px ${bodyFont}`;
-  ctx.fillStyle = '#F3F5F7';
+  ctx.fillStyle = '#EAECEF';
   ctx.fillText(issuedDateText, metaCol1X, valueY);
 
   if (data.eventDate && data.eventDate !== issuedDateText) {
     ctx.font = `400 17px ${bodyFont}`;
-    ctx.fillStyle = '#94A3B8';
+    ctx.fillStyle = '#848E9C';
     ctx.fillText(`Jornada: ${eventDateDisplay}`, metaCol1X, valueY + 30);
   }
 
   // Column 2: Sede / Evento
   ctx.font = `500 17px ${bodyFont}`;
-  ctx.fillStyle = '#64748B';
+  ctx.fillStyle = '#5E6673';
   ctx.fillText('Sede y referencia', metaCol2X, labelY);
   ctx.font = `600 22px ${bodyFont}`;
-  ctx.fillStyle = '#F3F5F7';
+  ctx.fillStyle = '#EAECEF';
   const locLines = wrapTextLines(ctx, locationDisplay, 390, 1);
   ctx.fillText(locLines[0] || locationDisplay, metaCol2X, valueY);
 
   ctx.font = `400 17px ${monoFont}`;
-  ctx.fillStyle = '#94A3B8';
+  ctx.fillStyle = '#848E9C';
   ctx.fillText(`/${data.eventSlug}`, metaCol2X, valueY + 30);
 
   // Column 3: Verification Seal (left of QR)
@@ -432,10 +459,10 @@ export async function renderCertificateCanvas(data: CertificateData): Promise<HT
 
   ctx.beginPath();
   ctx.arc(sealCircleX, sealCircleY, 22, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(163, 230, 53, 0.14)';
+  ctx.fillStyle = 'rgba(14, 203, 129, 0.14)';
   ctx.fill();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = '#A3E635';
+  ctx.strokeStyle = '#0ECB81';
   ctx.stroke();
 
   // Crisp checkmark inside seal
@@ -443,22 +470,22 @@ export async function renderCertificateCanvas(data: CertificateData): Promise<HT
   ctx.moveTo(sealCircleX - 9, sealCircleY + 1);
   ctx.lineTo(sealCircleX - 2, sealCircleY + 8);
   ctx.lineTo(sealCircleX + 10, sealCircleY - 7);
-  ctx.strokeStyle = '#A3E635';
+  ctx.strokeStyle = '#0ECB81';
   ctx.lineWidth = 3;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.stroke();
 
   ctx.font = `600 20px ${displayFont}`;
-  ctx.fillStyle = '#F3F5F7';
+  ctx.fillStyle = '#EAECEF';
   ctx.fillText('Aprobación verificada', sealX + 58, sealCircleY - 2);
   ctx.font = `400 16px ${bodyFont}`;
-  ctx.fillStyle = '#94A3B8';
+  ctx.fillStyle = '#848E9C';
   ctx.fillText('Validado por el equipo organizador', sealX + 58, sealCircleY + 22);
 
   // Subtle signature baseline
   ctx.font = `400 16px ${monoFont}`;
-  ctx.fillStyle = '#64748B';
+  ctx.fillStyle = '#5E6673';
   ctx.fillText(
     `VERIFICACIÓN DIGITAL POW PASS · ${data.passCode}`,
     innerX,

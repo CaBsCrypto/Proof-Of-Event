@@ -126,7 +126,7 @@ export function AttendeeProfileCard({
 
   if (compact) {
     return (
-      <div className="bg-[#11151B] border border-[#242B35] rounded-2xl p-4 sm:p-5 space-y-4">
+      <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {user.photoURL && !avatarFailed ? (
@@ -135,17 +135,17 @@ export function AttendeeProfileCard({
                 alt={displayName}
                 referrerPolicy="no-referrer"
                 onError={() => setAvatarFailed(true)}
-                className="w-10 h-10 rounded-full object-cover border border-[#242B35] shrink-0"
+                className="w-10 h-10 rounded-full object-cover border border-[#2B3139] shrink-0"
               />
             ) : (
-              <div className="w-10 h-10 rounded-full bg-[#161B22] border border-[#242B35] flex items-center justify-center font-display text-xs font-bold text-[#A3E635] shrink-0">
+              <div className="w-10 h-10 rounded-full bg-[#1E2329] border border-[#2B3139] flex items-center justify-center font-display text-xs font-bold text-[#F0B90B] shrink-0">
                 {getInitials(displayName)}
               </div>
             )}
 
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#94A3B8]">
-                <span className="text-sm font-semibold text-[#F3F5F7] truncate">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#848E9C]">
+                <span className="text-sm font-semibold text-[#EAECEF] truncate">
                   {displayName}
                 </span>
                 {profile?.headline && (
@@ -157,7 +157,7 @@ export function AttendeeProfileCard({
               </div>
 
               {loading ? (
-                <p className="text-xs text-[#64748B] mt-0.5">Cargando identidad profesional...</p>
+                <p className="text-xs text-[#5E6673] mt-0.5">Cargando identidad profesional...</p>
               ) : hasLinkedIdentity ? (
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs mt-1">
                   {profile?.githubUsername && (
@@ -165,13 +165,13 @@ export function AttendeeProfileCard({
                       href={buildGithubProfileUrl(profile.githubUsername)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-mono text-[#A3E635] hover:underline"
+                      className="inline-flex items-center gap-1 font-mono text-[#F0B90B] hover:underline"
                     >
                       <Github className="w-3.5 h-3.5" />@{profile.githubUsername}
                     </a>
                   )}
                   {profile?.githubUsername && profile?.portfolioUrl && (
-                    <span className="text-[#364150]" aria-hidden="true">
+                    <span className="text-[#474D57]" aria-hidden="true">
                       ·
                     </span>
                   )}
@@ -180,7 +180,7 @@ export function AttendeeProfileCard({
                       href={profile.portfolioUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[#D1D5DB] hover:text-[#A3E635] transition-colors truncate max-w-[220px]"
+                      className="inline-flex items-center gap-1 text-[#B7BDC6] hover:text-[#F0B90B] transition-colors truncate max-w-[220px]"
                     >
                       <Globe className="w-3.5 h-3.5 shrink-0" />
                       <span className="truncate">{formatPortfolioHost(profile.portfolioUrl)}</span>
@@ -188,7 +188,7 @@ export function AttendeeProfileCard({
                   )}
                 </div>
               ) : (
-                <p className="text-xs text-[#94A3B8] mt-0.5">
+                <p className="text-xs text-[#848E9C] mt-0.5">
                   Vincula tu usuario de GitHub o portafolio para destacar tu perfil ante los organizadores.
                 </p>
               )}
@@ -201,7 +201,7 @@ export function AttendeeProfileCard({
               setExpanded((prev) => !prev);
               setFormError(null);
             }}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl border border-[#242B35] text-xs font-medium text-[#D1D5DB] hover:border-[#A3E635] hover:text-[#A3E635] transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl border border-[#2B3139] text-xs font-medium text-[#B7BDC6] hover:border-[#F0B90B] hover:text-[#F0B90B] transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
           >
             {expanded ? (
               <>
@@ -221,15 +221,15 @@ export function AttendeeProfileCard({
           <form
             onSubmit={handleSave}
             noValidate
-            className="pt-4 border-t border-[#242B35] space-y-4"
+            className="pt-4 border-t border-[#2B3139] space-y-4"
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="space-y-1.5">
                 <label
                   htmlFor="compact-profile-github"
-                  className="flex items-center gap-1.5 text-xs font-medium text-[#D1D5DB]"
+                  className="flex items-center gap-1.5 text-xs font-medium text-[#B7BDC6]"
                 >
-                  <Github className="w-3.5 h-3.5 text-[#94A3B8]" />
+                  <Github className="w-3.5 h-3.5 text-[#848E9C]" />
                   Usuario de GitHub
                 </label>
                 <input
@@ -239,16 +239,16 @@ export function AttendeeProfileCard({
                   onChange={(e) => setGithubInput(e.target.value)}
                   placeholder="ej. octocat"
                   maxLength={120}
-                  className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#090B0E] border border-[#242B35] text-sm font-mono text-[#F3F5F7] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none"
+                  className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-sm font-mono text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label
                   htmlFor="compact-profile-portfolio"
-                  className="flex items-center gap-1.5 text-xs font-medium text-[#D1D5DB]"
+                  className="flex items-center gap-1.5 text-xs font-medium text-[#B7BDC6]"
                 >
-                  <Globe className="w-3.5 h-3.5 text-[#94A3B8]" />
+                  <Globe className="w-3.5 h-3.5 text-[#848E9C]" />
                   Portafolio personal o web
                 </label>
                 <input
@@ -258,7 +258,7 @@ export function AttendeeProfileCard({
                   onChange={(e) => setPortfolioInput(e.target.value)}
                   placeholder="https://tu-portafolio.dev"
                   maxLength={VALIDATION.PORTFOLIO_URL_MAX}
-                  className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#090B0E] border border-[#242B35] text-sm font-mono text-[#F3F5F7] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none"
+                  className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-sm font-mono text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none"
                 />
               </div>
             </div>
@@ -266,11 +266,11 @@ export function AttendeeProfileCard({
             <div className="space-y-1.5">
               <label
                 htmlFor="compact-profile-headline"
-                className="flex items-center gap-1.5 text-xs font-medium text-[#D1D5DB]"
+                className="flex items-center gap-1.5 text-xs font-medium text-[#B7BDC6]"
               >
-                <Briefcase className="w-3.5 h-3.5 text-[#94A3B8]" />
+                <Briefcase className="w-3.5 h-3.5 text-[#848E9C]" />
                 Rol o especialidad{' '}
-                <span className="text-[#64748B] font-normal">(opcional)</span>
+                <span className="text-[#5E6673] font-normal">(opcional)</span>
               </label>
               <input
                 id="compact-profile-headline"
@@ -279,12 +279,12 @@ export function AttendeeProfileCard({
                 onChange={(e) => setHeadline(e.target.value)}
                 placeholder="Ej. Frontend Developer · Full-Stack Builder · Product Designer"
                 maxLength={VALIDATION.PROFILE_HEADLINE_MAX}
-                className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#090B0E] border border-[#242B35] text-sm text-[#F3F5F7] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none"
+                className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-sm text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none"
               />
             </div>
 
             {formError && (
-              <div className="p-3 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/30 flex items-start gap-2 text-xs text-[#FCA5A5]">
+              <div className="p-3 rounded-xl bg-[#F6465D]/10 border border-[#F6465D]/30 flex items-start gap-2 text-xs text-[#FCA5A5]">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{formError}</span>
               </div>
@@ -294,7 +294,7 @@ export function AttendeeProfileCard({
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[42px] rounded-xl bg-[#A3E635] text-[#090B0E] text-xs font-semibold hover:bg-[#bef264] transition-colors whitespace-nowrap disabled:opacity-60"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[42px] rounded-xl bg-[#F0B90B] text-[#0B0E11] text-xs font-semibold hover:bg-[#FCD535] transition-colors whitespace-nowrap disabled:opacity-60"
               >
                 {saving ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -311,9 +311,9 @@ export function AttendeeProfileCard({
   }
 
   return (
-    <div className="bg-[#11151B] border border-[#242B35] rounded-2xl p-6 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+    <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-6 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
       {/* Left Column: Live Professional Identity Preview */}
-      <div className="lg:col-span-5 flex flex-col justify-between gap-5 lg:pr-6 lg:border-r border-[#242B35]">
+      <div className="lg:col-span-5 flex flex-col justify-between gap-5 lg:pr-6 lg:border-r border-[#2B3139]">
         <div className="space-y-4">
           <div className="flex items-center gap-3.5">
             {user.photoURL && !avatarFailed ? (
@@ -322,30 +322,30 @@ export function AttendeeProfileCard({
                 alt={displayName}
                 referrerPolicy="no-referrer"
                 onError={() => setAvatarFailed(true)}
-                className="w-12 h-12 rounded-full object-cover border border-[#242B35] shrink-0"
+                className="w-12 h-12 rounded-full object-cover border border-[#2B3139] shrink-0"
               />
             ) : (
-              <div className="w-12 h-12 rounded-full bg-[#161B22] border border-[#242B35] flex items-center justify-center font-display text-sm font-bold text-[#A3E635] shrink-0">
+              <div className="w-12 h-12 rounded-full bg-[#1E2329] border border-[#2B3139] flex items-center justify-center font-display text-sm font-bold text-[#F0B90B] shrink-0">
                 {getInitials(displayName)}
               </div>
             )}
             <div className="min-w-0">
-              <p className="font-display text-lg font-bold text-[#F3F5F7] truncate">
+              <p className="font-display text-lg font-bold text-[#EAECEF] truncate">
                 {displayName}
               </p>
-              <p className="text-xs text-[#94A3B8] truncate">
+              <p className="text-xs text-[#848E9C] truncate">
                 {headline.trim() || user.email}
               </p>
             </div>
           </div>
 
-          <div className="pt-4 border-t border-[#242B35] space-y-2.5">
-            <p className="text-xs font-medium text-[#94A3B8]">
+          <div className="pt-4 border-t border-[#2B3139] space-y-2.5">
+            <p className="text-xs font-medium text-[#848E9C]">
               Vista previa en el panel del organizador
             </p>
 
             {loading ? (
-              <div className="h-12 rounded-xl bg-[#161B22] animate-pulse" />
+              <div className="h-12 rounded-xl bg-[#1E2329] animate-pulse" />
             ) : normalizedHandle || normalizedPortfolio ? (
               <div className="space-y-2 text-xs">
                 {normalizedHandle && (
@@ -353,13 +353,13 @@ export function AttendeeProfileCard({
                     href={buildGithubProfileUrl(normalizedHandle)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#090B0E] border border-[#242B35] hover:border-[#A3E635] transition-colors group"
+                    className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#0B0E11] border border-[#2B3139] hover:border-[#F0B90B] transition-colors group"
                   >
-                    <span className="inline-flex items-center gap-2 font-mono text-[#F3F5F7] truncate">
-                      <Github className="w-4 h-4 text-[#A3E635] shrink-0" />
+                    <span className="inline-flex items-center gap-2 font-mono text-[#EAECEF] truncate">
+                      <Github className="w-4 h-4 text-[#F0B90B] shrink-0" />
                       github.com/{normalizedHandle}
                     </span>
-                    <ExternalLink className="w-3.5 h-3.5 text-[#64748B] group-hover:text-[#A3E635] shrink-0" />
+                    <ExternalLink className="w-3.5 h-3.5 text-[#5E6673] group-hover:text-[#F0B90B] shrink-0" />
                   </a>
                 )}
                 {normalizedPortfolio && (
@@ -367,18 +367,18 @@ export function AttendeeProfileCard({
                     href={normalizedPortfolio}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#090B0E] border border-[#242B35] hover:border-[#A3E635] transition-colors group"
+                    className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#0B0E11] border border-[#2B3139] hover:border-[#F0B90B] transition-colors group"
                   >
-                    <span className="inline-flex items-center gap-2 font-mono text-[#D1D5DB] truncate">
-                      <Globe className="w-4 h-4 text-[#A3E635] shrink-0" />
+                    <span className="inline-flex items-center gap-2 font-mono text-[#B7BDC6] truncate">
+                      <Globe className="w-4 h-4 text-[#F0B90B] shrink-0" />
                       {formatPortfolioHost(normalizedPortfolio)}
                     </span>
-                    <ExternalLink className="w-3.5 h-3.5 text-[#64748B] group-hover:text-[#A3E635] shrink-0" />
+                    <ExternalLink className="w-3.5 h-3.5 text-[#5E6673] group-hover:text-[#F0B90B] shrink-0" />
                   </a>
                 )}
               </div>
             ) : (
-              <p className="text-xs text-[#64748B] leading-relaxed">
+              <p className="text-xs text-[#5E6673] leading-relaxed">
                 Agrega tu usuario de GitHub o enlace a tu portafolio para que los organizadores
                 vean tu perfil profesional junto a cada tarea enviada.
               </p>
@@ -386,10 +386,10 @@ export function AttendeeProfileCard({
           </div>
         </div>
 
-        <div className="pt-4 border-t border-[#242B35] flex items-center gap-2 text-xs text-[#94A3B8]">
+        <div className="pt-4 border-t border-[#2B3139] flex items-center gap-2 text-xs text-[#848E9C]">
           <CheckCircle2
             className={`w-4 h-4 shrink-0 ${
-              hasLinkedIdentity ? 'text-[#A3E635]' : 'text-[#4B5563]'
+              hasLinkedIdentity ? 'text-[#F0B90B]' : 'text-[#474D57]'
             }`}
           />
           <span>
@@ -406,9 +406,9 @@ export function AttendeeProfileCard({
           <div className="space-y-1.5">
             <label
               htmlFor="profile-github"
-              className="flex items-center gap-1.5 text-sm font-medium text-[#F3F5F7]"
+              className="flex items-center gap-1.5 text-sm font-medium text-[#EAECEF]"
             >
-              <Github className="w-4 h-4 text-[#94A3B8]" />
+              <Github className="w-4 h-4 text-[#848E9C]" />
               Usuario de GitHub
             </label>
             <input
@@ -418,16 +418,16 @@ export function AttendeeProfileCard({
               onChange={(e) => setGithubInput(e.target.value)}
               placeholder="ej. octocat o github.com/octocat"
               maxLength={120}
-              className="w-full px-3.5 py-2.5 min-h-[46px] rounded-xl bg-[#090B0E] border border-[#242B35] text-sm font-mono text-[#F3F5F7] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none transition-colors"
+              className="w-full px-3.5 py-2.5 min-h-[46px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-sm font-mono text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none transition-colors"
             />
           </div>
 
           <div className="space-y-1.5">
             <label
               htmlFor="profile-portfolio"
-              className="flex items-center gap-1.5 text-sm font-medium text-[#F3F5F7]"
+              className="flex items-center gap-1.5 text-sm font-medium text-[#EAECEF]"
             >
-              <Globe className="w-4 h-4 text-[#94A3B8]" />
+              <Globe className="w-4 h-4 text-[#848E9C]" />
               Portafolio personal
             </label>
             <input
@@ -437,7 +437,7 @@ export function AttendeeProfileCard({
               onChange={(e) => setPortfolioInput(e.target.value)}
               placeholder="https://tu-portafolio.dev"
               maxLength={VALIDATION.PORTFOLIO_URL_MAX}
-              className="w-full px-3.5 py-2.5 min-h-[46px] rounded-xl bg-[#090B0E] border border-[#242B35] text-sm font-mono text-[#F3F5F7] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none transition-colors"
+              className="w-full px-3.5 py-2.5 min-h-[46px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-sm font-mono text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none transition-colors"
             />
           </div>
         </div>
@@ -445,11 +445,11 @@ export function AttendeeProfileCard({
         <div className="space-y-1.5">
           <label
             htmlFor="profile-headline"
-            className="flex items-center gap-1.5 text-sm font-medium text-[#F3F5F7]"
+            className="flex items-center gap-1.5 text-sm font-medium text-[#EAECEF]"
           >
-            <Briefcase className="w-4 h-4 text-[#94A3B8]" />
+            <Briefcase className="w-4 h-4 text-[#848E9C]" />
             Rol o especialidad{' '}
-            <span className="text-xs font-normal text-[#94A3B8]">(opcional)</span>
+            <span className="text-xs font-normal text-[#848E9C]">(opcional)</span>
           </label>
           <input
             id="profile-headline"
@@ -458,25 +458,25 @@ export function AttendeeProfileCard({
             onChange={(e) => setHeadline(e.target.value)}
             placeholder="Ej. Full-Stack Developer · AI Engineer · Product Designer"
             maxLength={VALIDATION.PROFILE_HEADLINE_MAX}
-            className="w-full px-3.5 py-2.5 min-h-[46px] rounded-xl bg-[#090B0E] border border-[#242B35] text-sm text-[#F3F5F7] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none transition-colors"
+            className="w-full px-3.5 py-2.5 min-h-[46px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-sm text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none transition-colors"
           />
         </div>
 
         {formError && (
-          <div className="p-3.5 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/30 flex items-start gap-2.5 text-sm text-[#FCA5A5]">
+          <div className="p-3.5 rounded-xl bg-[#F6465D]/10 border border-[#F6465D]/30 flex items-start gap-2.5 text-sm text-[#FCA5A5]">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{formError}</span>
           </div>
         )}
 
         <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-xs text-[#94A3B8]">
+          <p className="text-xs text-[#848E9C]">
             Se sincroniza al instante con tus envíos actuales y futuros.
           </p>
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl bg-[#A3E635] text-[#090B0E] text-sm font-semibold hover:bg-[#bef264] transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl bg-[#F0B90B] text-[#0B0E11] text-sm font-semibold hover:bg-[#FCD535] transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
           >
             {saving ? (
               <>

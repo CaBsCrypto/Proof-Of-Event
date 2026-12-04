@@ -20,6 +20,8 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { AttendeeProfileCard } from '@/src/components/AttendeeProfileCard';
+import { BrandMark } from '@/src/components/BrandMark';
+import { Hero } from '@/src/components/Hero';
 import { Ranking } from '@/src/components/Ranking';
 import { useToast } from '@/src/components/Toast';
 import { useAuth } from '@/src/context/AuthContext';
@@ -37,7 +39,12 @@ import {
 import { cacheEventSnapshot, getAllCachedEventSnapshots } from '@/src/lib/offlineDb';
 import { formatDateTime } from '@/src/lib/utils';
 import type { EventItem, Submission } from '@/src/types';
-import { MERCH_BANNER_IMAGE, STATUS_META } from '@/src/types';
+import {
+  AWARD_TIER_META,
+  formatAssignedReward,
+  STATUS_META,
+  USER_ROLE_META,
+} from '@/src/types';
 
 interface HomePortalProps {
   onOpenEvent: (slug: string) => void;
@@ -45,7 +52,7 @@ interface HomePortalProps {
 }
 
 export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
-  const { user, authReady, isAdmin, signingIn, authError, loginWithGoogle, logout } = useAuth();
+  const { user, authReady, role, isStaff, isHost, signingIn, authError, loginWithGoogle, logout } = useAuth();
   const { showToast } = useToast();
   const { isOnline, pendingItems, syncing, syncNow } = useOfflineSync();
 
@@ -56,7 +63,6 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
   const [passesLoading, setPassesLoading] = useState(false);
 
   const [codeInput, setCodeInput] = useState('');
-  const [imgFailed, setImgFailed] = useState(false);
   const [certBusyKey, setCertBusyKey] = useState<string | null>(null);
 
   const handleQuickCertificateDownload = async (
@@ -103,6 +109,13 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
               description: c.description,
               merchName: c.merchName,
               merchStock: c.merchStock,
+              shirtStock: c.shirtStock ?? 0,
+              bagStock: c.bagStock ?? 0,
+              speedWinnersCount: c.speedWinnersCount ?? 1,
+              raffleEnabled: c.raffleEnabled ?? false,
+              requireScreenshot: c.requireScreenshot ?? false,
+              requireGithub: c.requireGithub ?? true,
+              requireDeploy: c.requireDeploy ?? true,
               eventDate: c.eventDate,
               location: c.location,
               feedbackPrompt: c.feedbackPrompt,
@@ -128,6 +141,13 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
             description: evt.description,
             merchName: evt.merchName,
             merchStock: evt.merchStock,
+            shirtStock: evt.shirtStock,
+            bagStock: evt.bagStock,
+            speedWinnersCount: evt.speedWinnersCount,
+            raffleEnabled: evt.raffleEnabled,
+            requireScreenshot: evt.requireScreenshot,
+            requireGithub: evt.requireGithub,
+            requireDeploy: evt.requireDeploy,
             eventDate: evt.eventDate,
             location: evt.location,
             feedbackPrompt: evt.feedbackPrompt,
@@ -152,6 +172,13 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
                   description: c.description,
                   merchName: c.merchName,
                   merchStock: c.merchStock,
+                  shirtStock: c.shirtStock ?? 0,
+                  bagStock: c.bagStock ?? 0,
+                  speedWinnersCount: c.speedWinnersCount ?? 1,
+                  raffleEnabled: c.raffleEnabled ?? false,
+                  requireScreenshot: c.requireScreenshot ?? false,
+                  requireGithub: c.requireGithub ?? true,
+                  requireDeploy: c.requireDeploy ?? true,
                   eventDate: c.eventDate,
                   location: c.location,
                   feedbackPrompt: c.feedbackPrompt,
@@ -212,9 +239,9 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#090B0E] text-[#F3F5F7] flex flex-col">
+    <div className="min-h-screen bg-[#0B0E11] text-[#EAECEF] flex flex-col">
       {/* Strict 3-zone Top Bar Contract */}
-      <header className="sticky top-0 z-30 h-16 border-b border-[#242B35] bg-[#090B0E]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 h-16 border-b border-[#2B3139] bg-[#0B0E11]/95 backdrop-blur-md">
         <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-8">
           {/* Zone 1: Single-line Brand Wordmark */}
           <a
@@ -223,28 +250,29 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
               e.preventDefault();
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="font-display text-lg font-bold tracking-tight text-[#F3F5F7] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-[#EAECEF] whitespace-nowrap shrink-0"
           >
-            PoW Pass
+            <BrandMark className="w-6 h-6 shrink-0" />
+            <span>PoW Pass</span>
           </a>
 
           {/* Zone 2: Concise Single-Line Nav Links */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#9CA3AF]">
+          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#848E9C]">
             <a
               href="#eventos"
-              className="hover:text-[#F3F5F7] transition-colors whitespace-nowrap shrink-0"
+              className="hover:text-[#EAECEF] transition-colors whitespace-nowrap shrink-0"
             >
               Eventos activos
             </a>
             <a
               href="#ranking"
-              className="hover:text-[#F3F5F7] transition-colors whitespace-nowrap shrink-0"
+              className="hover:text-[#EAECEF] transition-colors whitespace-nowrap shrink-0"
             >
               Ranking
             </a>
             <a
               href="#como-funciona"
-              className="hover:text-[#F3F5F7] transition-colors whitespace-nowrap shrink-0"
+              className="hover:text-[#EAECEF] transition-colors whitespace-nowrap shrink-0"
             >
               Cómo funciona
             </a>
@@ -252,13 +280,13 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
               <>
                 <a
                   href="#mi-perfil"
-                  className="hover:text-[#F3F5F7] transition-colors whitespace-nowrap shrink-0"
+                  className="hover:text-[#EAECEF] transition-colors whitespace-nowrap shrink-0"
                 >
                   Mi perfil
                 </a>
                 <a
                   href="#mis-pases"
-                  className="hover:text-[#F3F5F7] transition-colors whitespace-nowrap shrink-0"
+                  className="hover:text-[#EAECEF] transition-colors whitespace-nowrap shrink-0"
                 >
                   Mis pases
                 </a>
@@ -268,20 +296,20 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
 
           {/* Zone 3: Single Primary Action */}
           <div className="flex items-center gap-3 shrink-0">
-            {isAdmin ? (
+            {isStaff ? (
               <button
                 type="button"
                 onClick={onOpenAdmin}
-                className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg bg-[#A3E635] text-[#090B0E] text-xs font-semibold hover:bg-[#bef264] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg bg-[#F0B90B] text-[#0B0E11] text-xs font-semibold hover:bg-[#FCD535] transition-colors whitespace-nowrap shrink-0"
               >
                 <ShieldCheck className="w-4 h-4" />
-                Abrir Panel Admin
+                {isHost ? 'Abrir Panel Host' : 'Abrir Panel Admin'}
               </button>
             ) : user ? (
               <button
                 type="button"
                 onClick={() => void logout()}
-                className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-lg border border-[#242B35] text-xs font-medium text-[#D1D5DB] hover:border-[#364150] hover:text-[#F3F5F7] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-lg border border-[#2B3139] text-xs font-medium text-[#B7BDC6] hover:border-[#474D57] hover:text-[#EAECEF] transition-colors whitespace-nowrap shrink-0"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 Cerrar sesión
@@ -291,7 +319,7 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
                 type="button"
                 onClick={() => void loginWithGoogle()}
                 disabled={signingIn}
-                className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg bg-[#A3E635] text-[#090B0E] text-xs font-semibold hover:bg-[#bef264] transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+                className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg bg-[#F0B90B] text-[#0B0E11] text-xs font-semibold hover:bg-[#FCD535] transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
               >
                 {signingIn ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -305,121 +333,52 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-16">
-        {/* Hero Split (items-stretch, balanced 2-column composition) */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
-          <div className="lg:col-span-7 flex flex-col justify-between space-y-8">
-            <div className="space-y-5">
-              <p className="text-sm font-medium text-[#A3E635]">
-                Proof of Work presencial · Validación y merch en tiempo real
-              </p>
-              <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-[#F3F5F7] leading-[1.08]">
-                Convierte los avances de tu evento en merch verificada
-              </h1>
-              <p className="text-base text-[#9CA3AF] leading-relaxed max-w-xl">
-                Crea un enlace con código QR para tu charla o workshop, recibe repositorios de
-                GitHub, despliegues en Vercel o Netlify y feedback de la jornada, y habilita el
-                pase digital de cada asistente para retirar su merch en el stand.
-              </p>
-            </div>
-
-            <div className="space-y-4">
-              {/* Direct Slug / Code Jumper */}
-              <form onSubmit={handleJumpToEvent} className="flex flex-col sm:flex-row gap-2.5">
-                <input
-                  type="text"
-                  value={codeInput}
-                  onChange={(e) => setCodeInput(e.target.value)}
-                  placeholder="Ingresa el código o enlace del evento (ej. build-day-2026)"
-                  className="flex-1 px-4 py-3 min-h-[48px] rounded-xl bg-[#11151B] border border-[#242B35] text-sm font-mono text-[#F3F5F7] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[48px] rounded-xl bg-[#A3E635] text-[#090B0E] text-sm font-semibold hover:bg-[#bef264] transition-colors whitespace-nowrap shrink-0"
-                >
-                  Entrar al evento
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </form>
-
-              {authError && (
-                <p className="text-xs text-[#FCA5A5]">{authError}</p>
-              )}
-
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#94A3B8]">
-                {user ? (
-                  <span>
-                    Sesión activa como <span className="text-[#F3F5F7]">{user.email}</span>
-                    {isAdmin ? ' · Acceso administrador habilitado' : ''}
-                  </span>
-                ) : (
-                  <span>
-                    ¿Eres organizador? Inicia sesión con tu cuenta de Google autorizada para acceder
-                    al Panel Admin.
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Right Media Column */}
-          <div className="lg:col-span-5 relative rounded-2xl overflow-hidden border border-[#242B35] bg-[#11151B] min-h-[280px]">
-            {!imgFailed ? (
-              <img
-                src={MERCH_BANNER_IMAGE}
-                alt="Kit de merch oficial para builders que completan su Proof of Work"
-                referrerPolicy="no-referrer"
-                onError={() => setImgFailed(true)}
-                className="w-full h-full object-cover lg:h-full"
-              />
-            ) : (
-              <div className="w-full h-full bg-gradient-to-br from-[#161B22] to-[#090B0E] flex items-center justify-center p-8">
-                <Gift className="w-12 h-12 text-[#A3E635]" />
-              </div>
-            )}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#090B0E]/90 via-[#090B0E]/30 to-transparent" />
-            <div className="absolute bottom-5 left-5 right-5 space-y-1">
-              <p className="text-xs text-[#A3E635] font-medium">
-                Entrega sin duplicados
-              </p>
-              <p className="font-display text-lg font-semibold text-[#F3F5F7]">
-                Un avance verificado, un pase digital único en el stand
-              </p>
-            </div>
-          </div>
-        </section>
+      <main className="flex-1 bnb-hero-grid bg-no-repeat">
+        <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-16">
+        <Hero
+          variant="portal"
+          featuredEvent={activeEvents[0] ?? null}
+          codeInput={codeInput}
+          onCodeInputChange={setCodeInput}
+          onJumpToEvent={handleJumpToEvent}
+          onOpenFeaturedEvent={onOpenEvent}
+          userEmail={user?.email ?? null}
+          userRoleLabel={USER_ROLE_META[role].label}
+          userRoleTextClass={USER_ROLE_META[role].textClass}
+          authError={authError}
+        />
 
         {/* How it Works (Clean 3-step editorial grid without nested cards) */}
-        <section id="como-funciona" className="pt-8 border-t border-[#242B35]">
+        <section id="como-funciona" className="pt-8 border-t border-[#2B3139]">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div className="space-y-2">
-              <p className="font-mono text-xs text-[#A3E635]">01</p>
-              <h2 className="font-display text-lg font-semibold text-[#F3F5F7]">
+              <p className="font-mono text-xs text-[#F0B90B]">01</p>
+              <h2 className="font-display text-lg font-semibold text-[#EAECEF]">
                 Proyecta el QR al cerrar la explicación
               </h2>
-              <p className="text-sm text-[#94A3B8] leading-relaxed">
+              <p className="text-sm text-[#848E9C] leading-relaxed">
                 Cada evento genera un enlace único y una pantalla de proyección de alto contraste
                 lista para escanear desde cualquier móvil.
               </p>
             </div>
             <div className="space-y-2">
-              <p className="font-mono text-xs text-[#A3E635]">02</p>
-              <h2 className="font-display text-lg font-semibold text-[#F3F5F7]">
+              <p className="font-mono text-xs text-[#F0B90B]">02</p>
+              <h2 className="font-display text-lg font-semibold text-[#EAECEF]">
                 Los asistentes suben su Proof of Work
               </h2>
-              <p className="text-sm text-[#94A3B8] leading-relaxed">
-                Inician sesión con Google en un toque y envían su repositorio de GitHub, despliegue
-                en Vercel/Netlify y feedback de la jornada.
+              <p className="text-sm text-[#848E9C] leading-relaxed">
+                Inician sesión con Google en un toque, adjuntan el pantallazo de su GitHub o enlace
+                de la tarea, eligen preferencia de merch y dejan su feedback.
               </p>
             </div>
             <div className="space-y-2">
-              <p className="font-mono text-xs text-[#A3E635]">03</p>
-              <h2 className="font-display text-lg font-semibold text-[#F3F5F7]">
-                Aprueba y entrega merch con pase digital
+              <p className="font-mono text-xs text-[#F0B90B]">03</p>
+              <h2 className="font-display text-lg font-semibold text-[#EAECEF]">
+                Velocidad directa, lotería interna y escáner QR
               </h2>
-              <p className="text-sm text-[#94A3B8] leading-relaxed">
-                Al aprobar desde el panel, el pase del asistente se activa al instante con código
-                propio para validar y marcar la entrega en el stand.
+              <p className="text-sm text-[#848E9C] leading-relaxed">
+                El primero en validar asegura su elección al instante y el resto entra al sorteo de
+                stock limitado, con escáner QR en el stand y certificado verificable.
               </p>
             </div>
           </div>
@@ -427,7 +386,7 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
 
         {/* Local Offline Queue Section (Visible when offline or queued items exist in IndexedDB) */}
         {(!isOnline || myPendingOffline.length > 0) && (
-          <section className="space-y-4 pt-8 border-t border-[#242B35]">
+          <section className="space-y-4 pt-8 border-t border-[#2B3139]">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2 text-xs font-medium text-[#F59E0B]">
@@ -442,7 +401,7 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
                       : 'Sin conexión a internet · Modo local activo'}
                   </span>
                 </div>
-                <h2 className="font-display text-xl font-bold text-[#F3F5F7]">
+                <h2 className="font-display text-xl font-bold text-[#EAECEF]">
                   Envíos pendientes de sincronización
                 </h2>
               </div>
@@ -452,7 +411,7 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
                   type="button"
                   disabled={!isOnline || syncing || !user}
                   onClick={() => void syncNow()}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[40px] rounded-xl bg-[#A3E635] text-[#090B0E] text-xs font-semibold hover:bg-[#bef264] transition-colors whitespace-nowrap self-start sm:self-auto disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[40px] rounded-xl bg-[#F0B90B] text-[#0B0E11] text-xs font-semibold hover:bg-[#FCD535] transition-colors whitespace-nowrap self-start sm:self-auto disabled:opacity-50"
                 >
                   {syncing ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -469,7 +428,7 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
             </div>
 
             {myPendingOffline.length === 0 ? (
-              <div className="bg-[#11151B] border border-[#242B35] rounded-2xl p-5 text-sm text-[#94A3B8]">
+              <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-5 text-sm text-[#848E9C]">
                 Estás sin señal, pero puedes entrar a cualquier evento en caché y guardar tu Proof
                 of Work en local. Se enviará automáticamente cuando recuperes la conexión.
               </div>
@@ -480,16 +439,16 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
                     key={item.id}
                     type="button"
                     onClick={() => onOpenEvent(item.eventSlug)}
-                    className="text-left bg-[#11151B] border border-[#F59E0B]/40 hover:border-[#A3E635] rounded-2xl p-5 transition-colors space-y-3"
+                    className="text-left bg-[#181A20] border border-[#F59E0B]/40 hover:border-[#F0B90B] rounded-2xl p-5 transition-colors space-y-3"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="font-display text-base font-semibold text-[#F3F5F7] truncate">
+                        <p className="font-display text-base font-semibold text-[#EAECEF] truncate">
                           {item.eventTitle}
                         </p>
-                        <p className="text-xs text-[#94A3B8] truncate mt-0.5">{item.merchName}</p>
+                        <p className="text-xs text-[#848E9C] truncate mt-0.5">{item.merchName}</p>
                       </div>
-                      <span className="font-mono text-xs text-[#94A3B8] tabular-nums shrink-0">
+                      <span className="font-mono text-xs text-[#848E9C] tabular-nums shrink-0">
                         {new Intl.DateTimeFormat('es-ES', {
                           hour: '2-digit',
                           minute: '2-digit',
@@ -497,7 +456,7 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
                       </span>
                     </div>
 
-                    <div className="pt-3 border-t border-[#242B35] flex items-center justify-between gap-2 text-xs">
+                    <div className="pt-3 border-t border-[#2B3139] flex items-center justify-between gap-2 text-xs">
                       <span
                         className={`inline-flex items-center gap-1.5 font-medium ${
                           item.syncStatus === 'error' ? 'text-[#FCA5A5]' : 'text-[#F59E0B]'
@@ -516,7 +475,7 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
                             ? 'Requiere revisión'
                             : 'Guardado en local'}
                       </span>
-                      <span className="text-[#A3E635] font-medium">Abrir envío →</span>
+                      <span className="text-[#F0B90B] font-medium">Abrir envío →</span>
                     </div>
                   </button>
                 ))}
@@ -527,12 +486,12 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
 
         {/* Attendee Professional Profile (Visible when logged in) */}
         {user && (
-          <section id="mi-perfil" className="space-y-5 pt-8 border-t border-[#242B35]">
+          <section id="mi-perfil" className="space-y-5 pt-8 border-t border-[#2B3139]">
             <div>
-              <h2 className="font-display text-2xl font-bold text-[#F3F5F7]">
+              <h2 className="font-display text-2xl font-bold text-[#EAECEF]">
                 Mi perfil profesional
               </h2>
-              <p className="text-sm text-[#94A3B8] mt-0.5">
+              <p className="text-sm text-[#848E9C] mt-0.5">
                 Vincula tu usuario de GitHub o portafolio personal para que tus envíos muestren tu
                 identidad profesional al equipo organizador.
               </p>
@@ -543,28 +502,28 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
 
         {/* My Digital Passes (Visible when logged in) */}
         {user && (
-          <section id="mis-pases" className="space-y-5 pt-8 border-t border-[#242B35]">
+          <section id="mis-pases" className="space-y-5 pt-8 border-t border-[#2B3139]">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <h2 className="font-display text-2xl font-bold text-[#F3F5F7]">
+                <h2 className="font-display text-2xl font-bold text-[#EAECEF]">
                   Mis pases digitales
                 </h2>
-                <p className="text-sm text-[#94A3B8] mt-0.5">
+                <p className="text-sm text-[#848E9C] mt-0.5">
                   Tus envíos y estados de merch sincronizados en tiempo real.
                 </p>
               </div>
-              <span className="font-mono text-xs text-[#94A3B8] tabular-nums">
+              <span className="font-mono text-xs text-[#848E9C] tabular-nums">
                 {myPasses.length} {myPasses.length === 1 ? 'pase' : 'pases'}
               </span>
             </div>
 
             {passesLoading ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="h-28 rounded-2xl bg-[#11151B] border border-[#242B35] animate-pulse" />
-                <div className="h-28 rounded-2xl bg-[#11151B] border border-[#242B35] animate-pulse" />
+                <div className="h-28 rounded-2xl bg-[#181A20] border border-[#2B3139] animate-pulse" />
+                <div className="h-28 rounded-2xl bg-[#181A20] border border-[#2B3139] animate-pulse" />
               </div>
             ) : myPasses.length === 0 ? (
-              <div className="bg-[#11151B] border border-[#242B35] rounded-2xl p-6 text-sm text-[#94A3B8]">
+              <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-6 text-sm text-[#848E9C]">
                 Aún no enviaste ningún avance. Escanea el código QR de un evento o selecciona uno
                 de los eventos activos debajo para desbloquear tu pase.
               </div>
@@ -576,7 +535,7 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
                   return (
                     <div
                       key={pass.id}
-                      className="bg-[#11151B] border border-[#242B35] hover:border-[#A3E635] rounded-2xl transition-colors overflow-hidden flex flex-col justify-between"
+                      className="bg-[#181A20] border border-[#2B3139] hover:border-[#F0B90B] rounded-2xl transition-colors overflow-hidden flex flex-col justify-between"
                     >
                       <button
                         type="button"
@@ -585,32 +544,36 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <p className="font-display text-base font-semibold text-[#F3F5F7] truncate">
+                            <p className="font-display text-base font-semibold text-[#EAECEF] truncate">
                               {pass.eventTitle}
                             </p>
-                            <p className="text-xs text-[#94A3B8] mt-0.5 truncate">
-                              {pass.merchName}
+                            <p className="text-xs text-[#848E9C] mt-0.5 truncate">
+                              {pass.awardedItem
+                                ? formatAssignedReward(pass.awardedItem, pass.shirtSize, pass.merchName)
+                                : pass.merchName}
                             </p>
                           </div>
-                          <span className="font-mono text-xs font-semibold text-[#F3F5F7] tabular-nums shrink-0">
+                          <span className="font-mono text-xs font-semibold text-[#EAECEF] tabular-nums shrink-0">
                             {pass.passCode}
                           </span>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 pt-3 border-t border-[#242B35] text-xs">
+                        <div className="flex items-center justify-between gap-2 pt-3 border-t border-[#2B3139] text-xs">
                           <span className={`inline-flex items-center gap-1.5 font-medium ${st.textClass}`}>
                             {pass.status === 'pending' && <Clock className="w-3.5 h-3.5" />}
                             {pass.status === 'approved' && <CheckCircle2 className="w-3.5 h-3.5" />}
                             {pass.status === 'merch_claimed' && <Gift className="w-3.5 h-3.5" />}
-                            {st.label}
+                            {pass.status === 'approved' && pass.awardTier !== 'none'
+                              ? AWARD_TIER_META[pass.awardTier].label
+                              : st.label}
                           </span>
-                          <span className="text-[#64748B]">{formatDateTime(pass.updatedAt)}</span>
+                          <span className="text-[#5E6673]">{formatDateTime(pass.updatedAt)}</span>
                         </div>
                       </button>
 
                       {hasCertificate && (
-                        <div className="px-5 py-3 bg-[#0C0F14] border-t border-[#242B35] flex items-center justify-between gap-3">
-                          <span className="inline-flex items-center gap-1.5 text-xs text-[#A3E635] font-medium truncate">
+                        <div className="px-5 py-3 bg-[#12151A] border-t border-[#2B3139] flex items-center justify-between gap-3">
+                          <span className="inline-flex items-center gap-1.5 text-xs text-[#F0B90B] font-medium truncate">
                             <Award className="w-3.5 h-3.5 shrink-0" />
                             Certificado disponible
                           </span>
@@ -619,7 +582,7 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
                               type="button"
                               disabled={certBusyKey !== null}
                               onClick={() => void handleQuickCertificateDownload(pass, 'pdf')}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[32px] rounded-lg bg-[#A3E635] text-[#090B0E] text-[11px] font-semibold hover:bg-[#bef264] transition-colors whitespace-nowrap disabled:opacity-60"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[32px] rounded-lg bg-[#F0B90B] text-[#0B0E11] text-[11px] font-semibold hover:bg-[#FCD535] transition-colors whitespace-nowrap disabled:opacity-60"
                             >
                               {certBusyKey === `${pass.id}:pdf` ? (
                                 <Loader2 className="w-3 h-3 animate-spin" />
@@ -632,7 +595,7 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
                               type="button"
                               disabled={certBusyKey !== null}
                               onClick={() => void handleQuickCertificateDownload(pass, 'png')}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[32px] rounded-lg border border-[#242B35] bg-[#161B22] text-[11px] font-medium text-[#F3F5F7] hover:border-[#A3E635] hover:text-[#A3E635] transition-colors whitespace-nowrap disabled:opacity-60"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[32px] rounded-lg border border-[#2B3139] bg-[#1E2329] text-[11px] font-medium text-[#EAECEF] hover:border-[#F0B90B] hover:text-[#F0B90B] transition-colors whitespace-nowrap disabled:opacity-60"
                             >
                               {certBusyKey === `${pass.id}:png` ? (
                                 <Loader2 className="w-3 h-3 animate-spin" />
@@ -653,21 +616,21 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
         )}
 
         {/* Active Events Directory */}
-        <section id="eventos" className="space-y-5 pt-8 border-t border-[#242B35]">
+        <section id="eventos" className="space-y-5 pt-8 border-t border-[#2B3139]">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <h2 className="font-display text-2xl font-bold text-[#F3F5F7]">
+              <h2 className="font-display text-2xl font-bold text-[#EAECEF]">
                 Eventos abiertos ahora
               </h2>
-              <p className="text-sm text-[#94A3B8] mt-0.5">
+              <p className="text-sm text-[#848E9C] mt-0.5">
                 Selecciona una jornada activa para subir tu Proof of Work.
               </p>
             </div>
-            {isAdmin && (
+            {isStaff && (
               <button
                 type="button"
                 onClick={onOpenAdmin}
-                className="text-xs font-medium text-[#A3E635] hover:underline whitespace-nowrap"
+                className="text-xs font-medium text-[#F0B90B] hover:underline whitespace-nowrap"
               >
                 Gestionar eventos →
               </button>
@@ -676,29 +639,29 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
 
           {eventsLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="h-36 rounded-2xl bg-[#11151B] border border-[#242B35] animate-pulse" />
-              <div className="h-36 rounded-2xl bg-[#11151B] border border-[#242B35] animate-pulse" />
+              <div className="h-36 rounded-2xl bg-[#181A20] border border-[#2B3139] animate-pulse" />
+              <div className="h-36 rounded-2xl bg-[#181A20] border border-[#2B3139] animate-pulse" />
             </div>
           ) : activeEvents.length === 0 ? (
-            <div className="bg-[#11151B] border border-[#242B35] rounded-2xl p-8 text-center space-y-4">
-              <QrCode className="w-8 h-8 text-[#64748B] mx-auto" />
+            <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-8 text-center space-y-4">
+              <QrCode className="w-8 h-8 text-[#5E6673] mx-auto" />
               <div className="space-y-1">
-                <p className="font-display text-base font-semibold text-[#F3F5F7]">
+                <p className="font-display text-base font-semibold text-[#EAECEF]">
                   No hay eventos activos publicados todavía
                 </p>
-                <p className="text-sm text-[#94A3B8] max-w-md mx-auto">
-                  {isAdmin
-                    ? 'Abre el Panel Admin para crear el primer evento y generar su código QR.'
+                <p className="text-sm text-[#848E9C] max-w-md mx-auto">
+                  {isStaff
+                    ? `Abre el ${isHost ? 'Panel Host' : 'Panel Admin'} para crear el primer evento y generar su código QR.`
                     : 'Cuando el organizador publique un evento, aparecerá aquí o podrás ingresar directamente escaneando el QR.'}
                 </p>
               </div>
-              {isAdmin && (
+              {isStaff && (
                 <button
                   type="button"
                   onClick={onOpenAdmin}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl bg-[#A3E635] text-[#090B0E] text-sm font-semibold hover:bg-[#bef264] transition-colors"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl bg-[#F0B90B] text-[#0B0E11] text-sm font-semibold hover:bg-[#FCD535] transition-colors"
                 >
-                  Crear primer evento en Panel Admin
+                  {isHost ? 'Crear primer evento en Panel Host' : 'Crear primer evento en Panel Admin'}
                 </button>
               )}
             </div>
@@ -709,11 +672,11 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
                   key={evt.slug}
                   type="button"
                   onClick={() => onOpenEvent(evt.slug)}
-                  className="text-left bg-[#11151B] border border-[#242B35] hover:border-[#A3E635] rounded-2xl p-6 transition-colors flex flex-col justify-between gap-5 group"
+                  className="text-left bg-[#181A20] border border-[#2B3139] hover:border-[#F0B90B] rounded-2xl p-6 transition-colors flex flex-col justify-between gap-5 group"
                 >
                   <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#94A3B8]">
-                      <span className="text-[#A3E635] font-medium">Envíos abiertos</span>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#848E9C]">
+                      <span className="text-[#F0B90B] font-medium">Envíos abiertos</span>
                       {evt.eventDate && (
                         <>
                           <span aria-hidden="true">·</span>
@@ -733,20 +696,20 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
                         </>
                       )}
                     </div>
-                    <h3 className="font-display text-xl font-bold text-[#F3F5F7] group-hover:text-[#A3E635] transition-colors">
+                    <h3 className="font-display text-xl font-bold text-[#EAECEF] group-hover:text-[#F0B90B] transition-colors">
                       {evt.title}
                     </h3>
-                    <p className="text-sm text-[#9CA3AF] line-clamp-2 leading-relaxed">
+                    <p className="text-sm text-[#848E9C] line-clamp-2 leading-relaxed">
                       {evt.description}
                     </p>
                   </div>
 
-                  <div className="pt-4 border-t border-[#242B35] flex items-center justify-between gap-3 text-xs">
-                    <span className="inline-flex items-center gap-1.5 text-[#F3F5F7] font-medium truncate">
-                      <Gift className="w-4 h-4 text-[#A3E635] shrink-0" />
+                  <div className="pt-4 border-t border-[#2B3139] flex items-center justify-between gap-3 text-xs">
+                    <span className="inline-flex items-center gap-1.5 text-[#EAECEF] font-medium truncate">
+                      <Gift className="w-4 h-4 text-[#F0B90B] shrink-0" />
                       <span className="truncate">{evt.merchName}</span>
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[#A3E635] font-medium whitespace-nowrap shrink-0">
+                    <span className="inline-flex items-center gap-1 text-[#F0B90B] font-medium whitespace-nowrap shrink-0">
                       Subir avance
                       <ArrowRight className="w-3.5 h-3.5" />
                     </span>
@@ -758,14 +721,18 @@ export function HomePortal({ onOpenEvent, onOpenAdmin }: HomePortalProps) {
         </section>
 
         {/* Public Attendee Ranking */}
-        <div id="ranking" className="pt-8 border-t border-[#242B35]">
+        <div id="ranking" className="pt-8 border-t border-[#2B3139]">
           <Ranking currentUserId={user?.uid} />
+        </div>
         </div>
       </main>
 
-      <footer className="border-t border-[#242B35] py-6 px-4 sm:px-6 mt-8">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#64748B]">
-          <span>PoW Pass · Validación de avances y entrega de merch para eventos</span>
+      <footer className="border-t border-[#2B3139] py-6 px-4 sm:px-6 mt-8 bg-[#0B0E11]">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#5E6673]">
+          <span className="inline-flex items-center gap-2">
+            <BrandMark className="w-4 h-4 shrink-0" />
+            <span>PoW Pass · Validación de avances y entrega de merch para eventos</span>
+          </span>
           <span>Sincronizado en tiempo real</span>
         </div>
       </footer>
