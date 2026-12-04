@@ -227,13 +227,24 @@ export function MerchRafflePanel({
             validadas.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onEditEvent}
-          className="px-3.5 py-2 min-h-[40px] rounded-xl border border-[#2B3139] text-xs font-medium text-[#EAECEF] hover:border-[#F0B90B] hover:text-[#F0B90B] transition-colors whitespace-nowrap self-start sm:self-auto"
-        >
-          Ajustar stock y reglas
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="/?view=simulacion"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[44px] items-center rounded-xl border border-[#474D57] px-3.5 py-2 text-xs font-semibold text-[#F0B90B] hover:border-[#F0B90B] transition-colors"
+          >
+            Probar simulación
+            <span className="sr-only"> (abre en una pestaña nueva)</span>
+          </a>
+          <button
+            type="button"
+            onClick={onEditEvent}
+            className="px-3.5 py-2 min-h-[44px] rounded-xl border border-[#2B3139] text-xs font-medium text-[#EAECEF] hover:border-[#F0B90B] hover:text-[#F0B90B] transition-colors"
+          >
+            Ajustar stock y reglas
+          </button>
+        </div>
       </div>
 
       {/* Live Inventory KPI Strip */}
