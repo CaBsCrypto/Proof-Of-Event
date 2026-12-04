@@ -4,6 +4,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   onSnapshot,
   query,
   serverTimestamp,
@@ -12,6 +13,7 @@ import {
   where,
   type Unsubscribe,
 } from 'firebase/firestore';
+import { isEventRaffleEligible } from '@/src/lib/raffleEligibility';
 import { auth, db, handleFirestoreError, OperationType } from '@/src/lib/firebase';
 import {
   emailToDocId,
@@ -1082,12 +1084,20 @@ function pickUnbiasedRandomIndex(length: number): number {
  * Automatically builds the waiting list ('en espera') of participants who finished the challenge
  * (status === 'approved') but did not receive direct merch.
  */
+/** Refresh the selected event before drawing. Never use cached or other-event submissions. */
+export async function loadRaffleEventSubmissions(event: Pick<EventItem, 'slug'>): Promise<Submission[]> {
+  const snapshot = await getDocsFromServer(
+    query(collection(db, 'submissions'), where('eventId', '==', event.slug))
+  );
+  return snapshot.docs.map((d) => mapSubmissionDoc(d.id, d.data()));
+}
+
 export function getWaitlistParticipants(
-  _event: EventItem,
+  event: Pick<EventItem, 'slug'>,
   eventSubmissions: Submission[]
 ): Submission[] {
   return eventSubmissions
-    .filter((s) => s.status === 'approved' && s.awardTier === 'raffle_pool')
+    .filter((s) => isEventRaffleEligible(s, event.slug))
     .sort((a, b) => {
       const rankA = a.awardRank > 0 ? a.awardRank : Number.MAX_SAFE_INTEGER;
       const rankB = b.awardRank > 0 ? b.awardRank : Number.MAX_SAFE_INTEGER;

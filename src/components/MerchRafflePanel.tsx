@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Dices,
@@ -11,11 +11,13 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react';
+import { LiveRaffleWheel } from '@/src/components/LiveRaffleWheel';
 import { useToast } from '@/src/components/Toast';
 import {
   computeEventInventory,
   drawRaffleWinners,
   getWaitlistParticipants,
+  loadRaffleEventSubmissions,
   revokeRaffleWinner,
   selectExtraWinner,
   updateSubmissionAward,
@@ -32,7 +34,11 @@ interface MerchRafflePanelProps {
   onEditEvent: () => void;
 }
 
-export function MerchRafflePanel({
+export function MerchRafflePanel(props: MerchRafflePanelProps) {
+  return <EventRafflePanel key={props.event.slug} {...props} />;
+}
+
+function EventRafflePanel({
   event,
   submissions,
   onGoToStandWithCode,
@@ -41,35 +47,37 @@ export function MerchRafflePanel({
   const { showToast } = useToast();
 
   const [drawing, setDrawing] = useState(false);
-  const [rollingName, setRollingName] = useState<string | null>(null);
+  const drawInProgress = useRef(false);
+  const [round, setRound] = useState<{ roster: Submission[]; winners: RaffleDrawWinner[] } | null>(null);
   const [lastRevealed, setLastRevealed] = useState<RaffleDrawWinner[]>([]);
   const [busySubId, setBusySubId] = useState<string | null>(null);
 
+  const eventSubmissions = useMemo(() => submissions.filter((s) => s.eventId === event.slug), [submissions, event.slug]);
   const inventory = useMemo(
-    () => computeEventInventory(event, submissions),
-    [event, submissions]
+    () => computeEventInventory(event, eventSubmissions),
+    [event, eventSubmissions]
   );
 
   const speedChampions = useMemo(
     () =>
-      submissions
+      eventSubmissions
         .filter(
           (s) =>
             (s.status === 'approved' || s.status === 'merch_claimed') &&
             s.awardTier === 'speed_champion'
         )
         .sort((a, b) => (a.awardRank || 999) - (b.awardRank || 999)),
-    [submissions]
+    [eventSubmissions]
   );
 
   const waitlist = useMemo(
-    () => getWaitlistParticipants(event, submissions),
-    [event, submissions]
+    () => getWaitlistParticipants(event, eventSubmissions),
+    [event, eventSubmissions]
   );
 
   const raffleWinners = useMemo(
     () =>
-      submissions
+      eventSubmissions
         .filter(
           (s) =>
             (s.status === 'approved' || s.status === 'merch_claimed') &&
@@ -80,7 +88,7 @@ export function MerchRafflePanel({
           const bMs = b.reviewedAt?.toMillis() ?? 0;
           return bMs - aMs;
         }),
-    [submissions]
+    [eventSubmissions]
   );
 
   const canDrawFromStockCount = useMemo(() => {
@@ -94,92 +102,49 @@ export function MerchRafflePanel({
     return waitlist.length;
   }, [waitlist.length, inventory]);
 
-  const runSpinAnimation = async (steps: number) => {
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const handleWheelSettled = useCallback(() => {
+    if (!round?.winners.length) return;
+    setLastRevealed(round.winners);
+    drawInProgress.current = false;
+    setDrawing(false);
+  }, [round]);
 
-    if (!reducedMotion && waitlist.length > 0) {
-      for (let i = 0; i < steps; i += 1) {
-        const pick = waitlist[Math.floor(Math.random() * waitlist.length)];
-        setRollingName(pick.userName);
-        await new Promise((r) => window.setTimeout(r, 70 + i * 10));
-      }
-    }
-  };
-
-  const handleSelectExtraWinner = async () => {
-    if (drawing || waitlist.length === 0) return;
-    setDrawing(true);
+  const handleDraw = async (extra: boolean, count: number) => {
+    if (drawInProgress.current || busySubId || waitlist.length === 0) return;
+    drawInProgress.current = true;
+    setRound(null);
     setLastRevealed([]);
-
+    setDrawing(true);
     try {
-      await runSpinAnimation(14);
-      const winner = await selectExtraWinner(event, submissions);
-      setRollingName(null);
-
-      if (winner) {
-        setLastRevealed([winner]);
-        const rewardLabel = formatAssignedReward(
-          winner.awardedItem,
-          winner.submission.shirtSize,
-          event.merchName
-        );
-        showToast(
-          `¡Ganador Extra seleccionado! ${winner.submission.userName} (${winner.submission.passCode}) — ${rewardLabel}.`,
-          'success'
-        );
+      const current = await loadRaffleEventSubmissions(event);
+      const roster = getWaitlistParticipants(event, current);
+      if (roster.length === 0) {
+        showToast('Ya no hay entregas aprobadas en espera en este evento.', 'info');
       } else {
-        showToast('No hay participantes en espera para sortear.', 'info');
+        const extraWinner = extra ? await selectExtraWinner(event, current) : null;
+        const winners = extra ? (extraWinner ? [extraWinner] : []) : await drawRaffleWinners(event, current, count);
+        if (winners.length) {
+          setRound({ roster, winners });
+          return; // The animation lands on the first persisted winner; it never selects anyone.
+        }
+        showToast('No hay stock disponible o participantes en espera.', 'info');
       }
     } catch (err) {
-      setRollingName(null);
-      showToast(formatQuotaOrPermissionError(err), 'error');
-    } finally {
-      setDrawing(false);
+      showToast(`${formatQuotaOrPermissionError(err)} Revisa ganadores y stock antes de repetir.`, 'error');
     }
+    drawInProgress.current = false;
+    setDrawing(false);
   };
-
-  const runBatchDraw = async (count: number) => {
-    if (drawing || canDrawFromStockCount <= 0) return;
-    setDrawing(true);
-    setLastRevealed([]);
-
-    try {
-      await runSpinAnimation(10);
-      const winners = await drawRaffleWinners(event, submissions, count);
-      setRollingName(null);
-      setLastRevealed(winners);
-
-      if (winners.length === 1) {
-        const w = winners[0];
-        const rewardLabel = formatAssignedReward(
-          w.awardedItem,
-          w.submission.shirtSize,
-          event.merchName
-        );
-        showToast(
-          `¡Ganador sorteado! ${w.submission.userName} (${w.submission.passCode}) — ${rewardLabel}.`,
-          'success'
-        );
-      } else if (winners.length > 1) {
-        showToast(
-          `Sorteo completado: ${winners.length} ganadores desbloqueados con pase listo para el stand.`,
-          'success'
-        );
-      } else {
-        showToast('No hay stock restante o participantes en espera para sortear.', 'info');
-      }
-    } catch (err) {
-      setRollingName(null);
-      showToast(formatQuotaOrPermissionError(err), 'error');
-    } finally {
-      setDrawing(false);
-    }
-  };
+  const wheelPeople = useMemo(
+    () => (round?.roster ?? waitlist).map((sub, i) => ({
+      id: sub.id,
+      name: sub.userName.trim() || `Participante ${i + 1}`,
+    })),
+    [round, waitlist],
+  );
 
   const handleRevokeWinner = async (sub: Submission) => {
-    if (sub.status === 'merch_claimed') return;
+    if (drawInProgress.current || sub.status === 'merch_claimed') return;
     setBusySubId(sub.id);
     try {
       await revokeRaffleWinner(sub.id, event);
@@ -195,7 +160,7 @@ export function MerchRafflePanel({
   };
 
   const handleSwitchItem = async (sub: Submission, nextItem: MerchItemType) => {
-    if (sub.status === 'merch_claimed' || sub.awardedItem === nextItem) return;
+    if (drawInProgress.current || sub.status === 'merch_claimed' || sub.awardedItem === nextItem) return;
     setBusySubId(sub.id);
     try {
       await updateSubmissionAward(sub.id, {
@@ -350,8 +315,8 @@ export function MerchRafflePanel({
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <button
               type="button"
-              disabled={drawing || waitlist.length === 0}
-              onClick={() => void handleSelectExtraWinner()}
+              disabled={drawing || !!busySubId || waitlist.length === 0}
+              onClick={() => void handleDraw(true, 1)}
               className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-[#F0B90B] text-[#0B0E11] text-sm font-semibold hover:bg-[#FCD535] transition-colors whitespace-nowrap disabled:opacity-40"
             >
               {drawing ? (
@@ -365,8 +330,8 @@ export function MerchRafflePanel({
             {canDrawFromStockCount > 1 && (
               <button
                 type="button"
-                disabled={drawing}
-                onClick={() => void runBatchDraw(canDrawFromStockCount)}
+                disabled={drawing || !!busySubId}
+                onClick={() => void handleDraw(false, canDrawFromStockCount)}
                 className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl border border-[#3B424D] bg-[#1E2329] text-sm font-medium text-[#EAECEF] hover:border-[#F0B90B] hover:text-[#F0B90B] transition-colors whitespace-nowrap disabled:opacity-40"
               >
                 <Dices className="w-4 h-4" />
@@ -376,30 +341,25 @@ export function MerchRafflePanel({
           </div>
         </div>
 
-        {/* Live Roulette Reveal Display */}
-        {rollingName && (
-          <div className="rounded-xl bg-[#0B0E11] border border-[#F0B90B]/60 p-6 text-center space-y-1.5">
-            <p className="text-xs font-mono text-[#F0B90B] uppercase tracking-wider">
-              Seleccionando Ganador Extra de la lista en espera...
-            </p>
-            <p className="font-display text-2xl sm:text-3xl font-bold text-[#EAECEF]">
-              {rollingName}
-            </p>
-          </div>
-        )}
+        <LiveRaffleWheel
+          people={wheelPeople}
+          winnerId={round?.winners[0]?.submission.id}
+          drawing={drawing}
+          onSettled={handleWheelSettled}
+        />
 
-        {!rollingName && lastRevealed.length > 0 && (
+        {!drawing && lastRevealed.length > 0 && (
           <div className="rounded-xl bg-[#0B0E11] border border-[#0ECB81]/50 p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#0ECB81]">
                 <Trophy className="w-4 h-4" />
                 {lastRevealed.length === 1
-                  ? '¡Ganador Extra seleccionado!'
+                  ? 'Ganador del sorteo'
                   : `${lastRevealed.length} ganadores seleccionados en este sorteo`}
               </span>
               <button
                 type="button"
-                onClick={() => setLastRevealed([])}
+                onClick={() => { setLastRevealed([]); setRound(null); }}
                 className="text-xs text-[#848E9C] hover:text-[#EAECEF]"
               >
                 Ocultar
