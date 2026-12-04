@@ -1,8 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Loader2, LogIn, ShieldAlert } from 'lucide-react';
-import { AdminDashboard } from '@/src/components/AdminDashboard';
 import { AttendeeEventView } from '@/src/components/AttendeeEventView';
-import { CertificateVerificationView } from '@/src/components/CertificateVerificationView';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { HomePortal } from '@/src/components/HomePortal';
 import { ToastProvider } from '@/src/components/Toast';
@@ -10,6 +8,18 @@ import { AuthProvider, useAuth } from '@/src/context/AuthContext';
 import { OfflineSyncProvider } from '@/src/context/OfflineSyncContext';
 import { subscribeActiveEvents } from '@/src/lib/firestoreService';
 import { getAllCachedEventSnapshots } from '@/src/lib/offlineDb';
+import { singleActiveEventSlug } from '@/src/lib/eventEntry';
+
+const AdminDashboard = lazy(() =>
+  import('@/src/components/AdminDashboard').then(({ AdminDashboard }) => ({ default: AdminDashboard })),
+);
+const CertificateVerificationView = lazy(() =>
+  import('@/src/components/CertificateVerificationView').then(({ CertificateVerificationView }) => ({ default: CertificateVerificationView })),
+);
+
+function RouteLoading() {
+  return <div role="status" className="min-h-screen grid place-items-center text-sm text-[#B7BDC6]">Cargando sección…</div>;
+}
 
 type RouteState =
   | { view: 'direct' }
@@ -64,30 +74,22 @@ function AppRouter() {
     let active = true;
     setDirectResolving(true);
 
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      void getAllCachedEventSnapshots().then((cached) => {
-        if (!active) return;
-        const firstActive = cached.find((c) => c.status === 'active');
-        setDirectEventSlug(firstActive?.slug ?? null);
-        setDirectResolving(false);
-      });
-    }
+    const resolveFromCache = async () => {
+      const cached = await getAllCachedEventSnapshots().catch(() => []);
+      if (!active) return;
+      setDirectEventSlug(singleActiveEventSlug(cached));
+      setDirectResolving(false);
+    };
+
+    if (!navigator.onLine) void resolveFromCache();
 
     const unsub = subscribeActiveEvents(
       (list) => {
         if (!active) return;
-        setDirectEventSlug(list[0]?.slug ?? null);
+        setDirectEventSlug(singleActiveEventSlug(list));
         setDirectResolving(false);
       },
-      () => {
-        if (!active) return;
-        void getAllCachedEventSnapshots().then((cached) => {
-          if (!active) return;
-          const firstActive = cached.find((c) => c.status === 'active');
-          setDirectEventSlug(firstActive?.slug ?? null);
-          setDirectResolving(false);
-        });
-      }
+      () => void resolveFromCache(),
     );
 
     return () => {
@@ -126,17 +128,20 @@ function AppRouter() {
 
   if (route.view === 'verify') {
     return (
-      <CertificateVerificationView
-        initialPassCode={route.passCode}
-        onNavigateHome={navigatePortal}
-        onVerifyAnother={navigateVerify}
-      />
+      <Suspense fallback={<RouteLoading />}>
+        <CertificateVerificationView
+          initialPassCode={route.passCode}
+          onNavigateHome={navigatePortal}
+          onVerifyAnother={navigateVerify}
+        />
+      </Suspense>
     );
   }
 
   if (route.view === 'event') {
     return (
       <AttendeeEventView
+        key={route.slug}
         eventSlug={route.slug}
         onNavigateHome={navigatePortal}
         onOpenAdmin={navigateAdmin}
@@ -221,10 +226,12 @@ function AppRouter() {
     }
 
     return (
-      <AdminDashboard
-        onNavigateHome={navigatePortal}
-        onOpenEventAsAttendee={navigateEvent}
-      />
+      <Suspense fallback={<RouteLoading />}>
+        <AdminDashboard
+          onNavigateHome={navigatePortal}
+          onOpenEventAsAttendee={navigateEvent}
+        />
+      </Suspense>
     );
   }
 
@@ -241,6 +248,7 @@ function AppRouter() {
     if (directEventSlug) {
       return (
         <AttendeeEventView
+          key={directEventSlug}
           eventSlug={directEventSlug}
           onNavigateHome={navigatePortal}
           onOpenAdmin={navigateAdmin}

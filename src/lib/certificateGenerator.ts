@@ -1,4 +1,3 @@
-import { jsPDF } from 'jspdf';
 import QRCode from 'qrcode';
 import type { Timestamp } from 'firebase/firestore';
 import type { AttendeeProfile, AwardTier, EventItem, Submission } from '@/src/types';
@@ -527,6 +526,7 @@ export async function downloadCertificatePng(data: CertificateData): Promise<voi
 }
 
 export async function downloadCertificatePdf(data: CertificateData): Promise<void> {
+  const { jsPDF } = await import('jspdf');
   const dataUrl = await renderCertificateToDataUrl(data);
   const pdf = new jsPDF({
     orientation: 'landscape',

@@ -2,10 +2,8 @@ import React, { useState } from 'react';
 import {
   ArrowDown,
   ArrowRight,
-  Dices,
   Gift,
   Timer,
-  Zap,
 } from 'lucide-react';
 import type { EventItem } from '@/src/types';
 import { MERCH_BANNER_IMAGE } from '@/src/types';
@@ -73,98 +71,42 @@ export function Hero(props: HeroProps) {
 
   if (props.variant === 'event') {
     const { event, hasSubmission, onStartSubmission } = props;
-    const speedSlots = event.speedWinnersCount > 0 ? event.speedWinnersCount : 1;
-    const stockMetric = formatStockMetric(event);
+    const evidence = [
+      event.requireScreenshot ? 'Captura de pantalla' : null,
+      event.requireGithub ? 'Repositorio de GitHub' : null,
+      event.requireDeploy ? 'Enlace de la demo' : null,
+    ].filter(Boolean);
     const isClosed = event.status !== 'active';
 
     return (
       <section
-        aria-label="Narrativa carrera contra el tiempo"
+        aria-labelledby="event-title"
         className="rounded-2xl border border-[#2B3139] border-t-2 border-t-[#F0B90B] bg-[#181A20] overflow-hidden"
       >
-        <div className="bnb-hero-grid px-6 py-6 sm:px-8 sm:py-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div className="space-y-3.5 max-w-2xl">
-            <p className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[#F0B90B]">
-              <Timer className="w-4 h-4 shrink-0" />
-              <span>
-                Carrera contra el tiempo · PoW Pass
-                <span className="text-[#5E6673] mx-1.5" aria-hidden="true">
-                  ·
-                </span>
-                <span className={isClosed ? 'text-[#F6465D]' : 'text-[#0ECB81]'}>
-                  {isClosed ? 'Envíos cerrados' : 'Envíos abiertos'}
-                </span>
-              </span>
-            </p>
-
-            <h1 className="font-display text-[clamp(1.75rem,3.3vw,2.65rem)] font-bold tracking-tight text-[#EAECEF] leading-[1.08]">
-              Sé de los más rápidos y{' '}
-              <span className="text-[#F0B90B]">asegura tu merch garantizada.</span>
-            </h1>
-
-            <p className="text-sm sm:text-base text-[#B7BDC6] leading-relaxed">
-              Cada minuto cuenta en <span className="text-[#EAECEF] font-medium">{event.title}</span>.{' '}
-              {speedSlots === 1
-                ? 'El primer builder en completar y validar su Proof of Work elige su merch directa al instante;'
-                : `Los ${speedSlots} builders más rápidos en completar y validar su Proof of Work obtienen merch garantizada al instante;`}{' '}
-              todos los demás que terminen el reto ingresan automáticamente al sorteo interno por el
-              stock restante.
-            </p>
-          </div>
-
+        <div className="bnb-hero-grid px-5 py-6 sm:px-8 sm:py-8 space-y-4">
+          <p className={`text-sm font-semibold ${isClosed ? 'text-[#FCA5A5]' : 'text-[#0ECB81]'}`}>
+            {isClosed ? 'Envíos cerrados' : 'Envíos abiertos'}
+          </p>
+          <h1 id="event-title" className="font-display text-[clamp(1.75rem,3.3vw,2.65rem)] font-bold tracking-tight text-[#EAECEF] leading-tight break-words">
+            {event.title}
+          </h1>
+          <p className="text-sm sm:text-base text-[#B7BDC6]">
+            Envía tu evidencia y revisa el estado de tu entrega. Si obtienes un premio, tu pase mostrará el QR para retirarlo en el stand.
+          </p>
           {onStartSubmission && (!isClosed || hasSubmission) && (
-            <div className="shrink-0">
-              <button
-                type="button"
-                onClick={onStartSubmission}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-xl bg-[#F0B90B] text-[#0B0E11] text-sm font-semibold hover:bg-[#FCD535] transition-colors whitespace-nowrap shrink-0"
-              >
-                {hasSubmission ? 'Ver mi estado y pase' : 'Enviar mi Proof of Work'}
-                <ArrowDown className="w-4 h-4" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={onStartSubmission}
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-xl bg-[#F0B90B] text-[#0B0E11] text-sm font-semibold hover:bg-[#FCD535] transition-colors"
+            >
+              {hasSubmission ? 'Ver mi entrega y pase' : 'Entregar mi trabajo'}
+              <ArrowDown className="w-4 h-4 shrink-0" aria-hidden="true" />
+            </button>
           )}
-        </div>
-
-        {/* Hairline-divided 3-column race telemetry strip */}
-        <div className="border-t border-[#2B3139] bg-[#0B0E11]/70 grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#2B3139]">
-          <div className="px-6 py-4 flex items-start gap-3">
-            <Zap className="w-4 h-4 text-[#F0B90B] shrink-0 mt-0.5" />
-            <div className="min-w-0">
-              <p className="text-xs text-[#848E9C]">Merch garantizada por velocidad</p>
-              <p className="font-mono text-sm sm:text-base font-bold text-[#F0B90B] tabular-nums mt-0.5">
-                {speedSlots === 1 ? 'Top 1 más rápido' : `Top ${speedSlots} más rápidos`}
-              </p>
-              <p className="text-xs text-[#848E9C] mt-0.5">
-                Elección directa de premio en el stand
-              </p>
-            </div>
-          </div>
-
-          <div className="px-6 py-4 flex items-start gap-3">
-            <Gift className="w-4 h-4 text-[#F0B90B] shrink-0 mt-0.5" />
-            <div className="min-w-0">
-              <p className="text-xs text-[#848E9C]">Stock oficial del evento</p>
-              <p className="font-mono text-sm sm:text-base font-bold text-[#EAECEF] tabular-nums mt-0.5 truncate">
-                {stockMetric.value}
-              </p>
-              <p className="text-xs text-[#848E9C] mt-0.5 truncate">{stockMetric.caption}</p>
-            </div>
-          </div>
-
-          <div className="px-6 py-4 flex items-start gap-3">
-            <Dices className="w-4 h-4 text-[#0ECB81] shrink-0 mt-0.5" />
-            <div className="min-w-0">
-              <p className="text-xs text-[#848E9C]">Resto de finalistas validados</p>
-              <p className="font-mono text-sm sm:text-base font-bold text-[#0ECB81] tabular-nums mt-0.5">
-                {event.raffleEnabled ? 'Sorteo interno automático' : 'Pase + certificado oficial'}
-              </p>
-              <p className="text-xs text-[#848E9C] mt-0.5">
-                {event.raffleEnabled
-                  ? 'Ingreso directo a la lista en espera'
-                  : 'Validación verificable con código único'}
-              </p>
-            </div>
+          <div className="border-t border-[#2B3139] pt-4 space-y-2">
+            <h2 className="text-sm font-semibold text-[#EAECEF]">Qué tienes que hacer</h2>
+            {event.description && <p className="text-sm text-[#B7BDC6] whitespace-pre-line break-words">{event.description}</p>}
+            {evidence.length > 0 && <p className="text-sm text-[#EAECEF]"><b>Evidencia obligatoria:</b> {evidence.join(' · ')}</p>}
           </div>
         </div>
       </section>
@@ -184,8 +126,6 @@ export function Hero(props: HeroProps) {
     authError,
   } = props;
 
-  const speedSlots =
-    featuredEvent && featuredEvent.speedWinnersCount > 0 ? featuredEvent.speedWinnersCount : 1;
   const stockMetric = formatStockMetric(featuredEvent);
   const hasFeaturedCta = Boolean(featuredEvent && onOpenFeaturedEvent);
 
@@ -197,22 +137,16 @@ export function Hero(props: HeroProps) {
           <div className="space-y-5">
             <p className="inline-flex items-center gap-2 text-sm font-medium text-[#F0B90B]">
               <Timer className="w-4 h-4 shrink-0" />
-              <span>Carrera contra el tiempo · Proof of Work en vivo</span>
+              <span>Proof of Event · Evidencia y canje</span>
             </p>
 
             <h1 className="font-display text-[clamp(2.25rem,4.3vw,3.5rem)] font-bold tracking-tight text-[#EAECEF] leading-[1.06]">
-              Completa el reto primero.{' '}
-              <span className="text-[#F0B90B]">Asegura tu merch.</span>
+              Completa el reto.{' '}
+              <span className="text-[#F0B90B]">Demuestra lo que hiciste.</span>
             </h1>
 
             <p className="text-base text-[#B7BDC6] leading-relaxed max-w-xl">
-              PoW Pass convierte cada taller o charla en una carrera contra el reloj: sube tu
-              evidencia técnica cuanto antes.{' '}
-              <span className="text-[#EAECEF] font-medium">
-                Solo los más rápidos en ser validados obtienen merch garantizada
-              </span>{' '}
-              para retirar en el stand, mientras que todos los demás que completen el desafío entran
-              automáticamente al sorteo interno por el stock restante.
+              Escanea el QR de tu evento o ingresa su código. Envía tu evidencia, revisa la decisión del equipo y, si te asignan un premio, muestra tu pase en el stand.
             </p>
           </div>
 
@@ -238,6 +172,7 @@ export function Hero(props: HeroProps) {
             <form onSubmit={onJumpToEvent} className="flex flex-col sm:flex-row gap-2.5">
               <input
                 type="text"
+                aria-label="Código o enlace del evento"
                 value={codeInput}
                 onChange={(e) => onCodeInputChange(e.target.value)}
                 placeholder="Ingresa el código o enlace del evento (ej. build-day-2026)"
@@ -286,6 +221,8 @@ export function Hero(props: HeroProps) {
               <img
                 src={MERCH_BANNER_IMAGE}
                 alt="Kit de merch oficial para builders que completan su Proof of Work"
+                loading="lazy"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 onError={() => setImgFailed(true)}
                 className="w-full h-full object-cover"
@@ -297,75 +234,26 @@ export function Hero(props: HeroProps) {
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-[#181A20] via-[#0B0E11]/45 to-transparent" />
             <div className="absolute bottom-4 left-5 right-5 space-y-0.5">
-              <p className="text-xs text-[#F0B90B] font-medium">Stock oficial · Entrega verificada</p>
+              <p className="text-xs text-[#F0B90B] font-medium">Recompensas del evento</p>
               <p className="font-display text-lg font-bold text-[#EAECEF] leading-snug">
-                {featuredEvent ? featuredEvent.merchName : 'Merch oficial PoW Pass'}
+                {featuredEvent ? featuredEvent.merchName : 'Revisa las reglas de tu evento'}
               </p>
             </div>
           </div>
 
-          <div className="divide-y divide-[#2B3139] flex-1 flex flex-col justify-center">
-            <div className="px-5 py-4 flex items-start gap-3.5">
-              <Zap className="w-4 h-4 text-[#F0B90B] shrink-0 mt-1" />
-              <div className="space-y-1 min-w-0">
-                <p className="text-xs font-mono text-[#F0B90B]">
-                  01 · MERCH GARANTIZADA POR VELOCIDAD
-                </p>
-                <p className="text-sm font-medium text-[#EAECEF]">
-                  {speedSlots === 1
-                    ? 'El primero en validar elige su premio directo'
-                    : `Los ${speedSlots} más rápidos eligen su premio directo`}
-                </p>
-                <p className="text-xs text-[#848E9C] leading-relaxed">
-                  Sin sorteos ni esperas: apenas se aprueba tu avance, aseguras polera o bolsa en el
-                  stand.
-                </p>
-              </div>
-            </div>
-
-            <div className="px-5 py-4 flex items-start gap-3.5">
-              <Dices className="w-4 h-4 text-[#0ECB81] shrink-0 mt-1" />
-              <div className="space-y-1 min-w-0">
-                <p className="text-xs font-mono text-[#0ECB81]">
-                  02 · LISTA EN ESPERA Y SORTEO INTERNO
-                </p>
-                <p className="text-sm font-medium text-[#EAECEF]">
-                  El resto de finalistas compite por el stock restante
-                </p>
-                <p className="text-xs text-[#848E9C] leading-relaxed">
-                  Cada entrega aprobada después del podio entra automáticamente al sorteo aleatorio
-                  y desbloquea su certificado.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Full-Width 3-Column BNB Race Metrics Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 rounded-2xl border border-[#2B3139] bg-[#181A20] divide-y sm:divide-y-0 sm:divide-x divide-[#2B3139]">
-        <div className="px-5 py-4 space-y-1">
-          <p className="text-xs text-[#848E9C]">Cupo garantizado por velocidad</p>
-          <p className="font-mono text-lg font-bold text-[#F0B90B] tabular-nums">
-            {speedSlots === 1 ? 'Top 1 validado' : `Top ${speedSlots} validados`}
-          </p>
-          <p className="text-xs text-[#848E9C]">Canje inmediato en el stand del evento</p>
-        </div>
-
-        <div className="px-5 py-4 space-y-1">
-          <p className="text-xs text-[#848E9C]">Inventario activo</p>
-          <p className="font-mono text-lg font-bold text-[#EAECEF] tabular-nums truncate">
-            {stockMetric.value}
-          </p>
-          <p className="text-xs text-[#848E9C] truncate">{stockMetric.caption}</p>
-        </div>
-
-        <div className="px-5 py-4 space-y-1">
-          <p className="text-xs text-[#848E9C]">Resto de participantes aprobados</p>
-          <p className="font-mono text-lg font-bold text-[#0ECB81] tabular-nums">
-            Sorteo interno
-          </p>
-          <p className="text-xs text-[#848E9C]">Lista en espera automática + certificado</p>
+          <ol aria-label="Cómo funciona" className="divide-y divide-[#2B3139] flex-1">
+            {[
+              ['Envía', 'Comparte solo la evidencia que pide la consigna.'],
+              ['Valida', 'El equipo revisa tu entrega y puede pedir ajustes.'],
+              ['Canjea', 'Si tienes un premio asignado, muestra tu QR en el stand.'],
+            ].map(([title, body], index) => (
+              <li key={title} className="px-5 py-4 flex gap-3">
+                <span className="font-mono text-[#F0B90B]" aria-hidden="true">{index + 1}</span>
+                <div><p className="font-semibold text-[#EAECEF]">{title}</p>
+                <p className="text-sm text-[#B7BDC6]">{body}</p></div>
+              </li>
+            ))}
+          </ol>
         </div>
       </div>
     </section>

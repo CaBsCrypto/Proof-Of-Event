@@ -557,15 +557,18 @@ export function AttendeeEventView({
               event={event}
               hasSubmission={Boolean(submission || queuedOfflineItem)}
               onStartSubmission={() => {
-                document
-                  .getElementById('pow-workspace')
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                const workspace = document.getElementById('pow-workspace');
+                workspace?.focus({ preventScroll: true });
+                workspace?.scrollIntoView({
+                  behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+                  block: 'start',
+                });
               }}
             />
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
             {/* Left Column: Event Brief, Scarcity Narrative & Merch Showcase */}
-            <aside className="lg:col-span-5 space-y-5">
+            <aside className="order-2 lg:order-1 lg:col-span-5 space-y-5">
               <div className="bg-[#181A20] border border-[#2B3139] border-t-2 border-t-[#F0B90B] rounded-2xl overflow-hidden">
                 <div className="relative h-44 sm:h-48 bg-[#1E2329] overflow-hidden">
                   {!imgFailed ? (
@@ -628,15 +631,6 @@ export function AttendeeEventView({
                     <h2 className="font-display text-2xl font-bold tracking-tight text-[#EAECEF]">
                       {event.title}
                     </h2>
-                  </div>
-
-                  <div className="pt-4 border-t border-[#2B3139] space-y-2">
-                    <h2 className="text-xs font-semibold text-[#848E9C]">
-                      Consigna de Proof of Work
-                    </h2>
-                    <p className="text-sm text-[#B7BDC6] leading-relaxed whitespace-pre-line">
-                      {event.description}
-                    </p>
                   </div>
 
                   {/* Gamified Speed + Internal Raffle Narrative */}
@@ -710,7 +704,7 @@ export function AttendeeEventView({
             </aside>
 
             {/* Right Column: Auth Gate, Offline Queue Card, Live Digital Pass, or Proof-of-Work Form */}
-            <section id="pow-workspace" className="lg:col-span-7 space-y-5 scroll-mt-20">
+            <section id="pow-workspace" aria-label="Mi entrega" tabIndex={-1} className="order-1 lg:order-2 lg:col-span-7 space-y-5 scroll-mt-20">
               {!isOnline && (
                 <div
                   role="status"
@@ -893,12 +887,10 @@ export function AttendeeEventView({
                 <div className="bg-[#181A20] border border-[#2B3139] rounded-2xl p-6 sm:p-8 space-y-6">
                   <div className="space-y-2">
                     <h2 className="font-display text-xl sm:text-2xl font-bold text-[#EAECEF]">
-                      Envía tu tarea y participa por la merch
+                      Entrega tu trabajo
                     </h2>
                     <p className="text-sm text-[#848E9C] leading-relaxed">
-                      Inicia sesión con Google en un toque para subir tu evidencia
-                      {event.requireScreenshot ? ' (pantallazo de GitHub)' : ''}, elegir tu
-                      preferencia de premio y recibir tu pase digital en tiempo real.
+                      Inicia sesión con Google para subir tu evidencia y volver a consultar el estado desde este enlace.
                     </p>
                   </div>
 
