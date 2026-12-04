@@ -16,6 +16,7 @@ import { auth, db, handleFirestoreError, OperationType } from '@/src/lib/firebas
 import {
   emailToDocId,
   generatePassCode,
+  normalizeGithubSubmissionUrl,
   normalizeGithubUsername,
   normalizeUrlInput,
 } from '@/src/lib/utils';
@@ -374,7 +375,7 @@ export function validateSubmissionInput(
   const requireGithub = event ? event.requireGithub : false;
   const requireDeploy = event ? event.requireDeploy : false;
 
-  const githubUrl = normalizeUrlInput(input.githubUrl);
+  const githubUrl = normalizeGithubSubmissionUrl(input.githubUrl);
   const deployUrl = normalizeUrlInput(input.deployUrl);
   const screenshotDataUrl = (input.screenshotDataUrl ?? '').trim();
 
@@ -391,7 +392,7 @@ export function validateSubmissionInput(
   }
 
   if (requireGithub && !githubUrl) {
-    return 'Ingresa tu enlace de GitHub (perfil o repositorio).';
+    return 'Ingresa tu usuario de GitHub o un enlace a tu perfil o repositorio.';
   }
   if (githubUrl) {
     if (
@@ -399,7 +400,7 @@ export function validateSubmissionInput(
       githubUrl.length > VALIDATION.GITHUB_URL_MAX ||
       !VALIDATION.GITHUB_URL_PATTERN.test(githubUrl)
     ) {
-      return 'Ingresa un enlace válido de GitHub (ej. https://github.com/usuario o repositorio).';
+      return 'Usa un usuario de GitHub válido (ej. @octocat) o un enlace de github.com.';
     }
   }
 
@@ -738,7 +739,7 @@ export async function submitProofOfWork(
   const shirtSize: ShirtSize = merchPreference === 'polera' ? normalizeShirtSize(input.shirtSize) : '';
 
   const normalizedInput: SubmissionFormInput = {
-    githubUrl: normalizeUrlInput(input.githubUrl).slice(0, VALIDATION.GITHUB_URL_MAX),
+    githubUrl: normalizeGithubSubmissionUrl(input.githubUrl).slice(0, VALIDATION.GITHUB_URL_MAX),
     deployUrl: normalizeUrlInput(input.deployUrl).slice(0, VALIDATION.DEPLOY_URL_MAX),
     screenshotDataUrl: (input.screenshotDataUrl ?? '').trim(),
     feedbackRating: Math.max(1, Math.min(5, Math.round(input.feedbackRating))),
@@ -807,7 +808,7 @@ export async function resubmitProofOfWork(
   const shirtSize: ShirtSize = merchPreference === 'polera' ? normalizeShirtSize(input.shirtSize) : '';
 
   const normalizedInput: SubmissionFormInput = {
-    githubUrl: normalizeUrlInput(input.githubUrl).slice(0, VALIDATION.GITHUB_URL_MAX),
+    githubUrl: normalizeGithubSubmissionUrl(input.githubUrl).slice(0, VALIDATION.GITHUB_URL_MAX),
     deployUrl: normalizeUrlInput(input.deployUrl).slice(0, VALIDATION.DEPLOY_URL_MAX),
     screenshotDataUrl: (input.screenshotDataUrl ?? '').trim(),
     feedbackRating: Math.max(1, Math.min(5, Math.round(input.feedbackRating))),

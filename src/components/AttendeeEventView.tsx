@@ -47,7 +47,7 @@ import {
   validateSubmissionInput,
 } from '@/src/lib/firestoreService';
 import { cacheEventSnapshot, getCachedEventSnapshot } from '@/src/lib/offlineDb';
-import { compressImageToDataUrl, formatQuotaOrPermissionError } from '@/src/lib/utils';
+import { compressImageToDataUrl, formatQuotaOrPermissionError, normalizeGithubSubmissionUrl } from '@/src/lib/utils';
 import type {
   AttendeeProfile,
   EventItem,
@@ -387,7 +387,7 @@ export function AttendeeEventView({
       hasItemizedMerch && chosenPref === 'polera' ? shirtSize : '';
 
     const payload = {
-      githubUrl,
+      githubUrl: normalizeGithubSubmissionUrl(githubUrl),
       deployUrl,
       screenshotDataUrl,
       feedbackRating,
@@ -961,7 +961,7 @@ export function AttendeeEventView({
                           className="flex items-center gap-2 text-sm font-medium text-[#EAECEF]"
                         >
                           <Github className="w-4 h-4 text-[#848E9C]" />
-                          Enlace de GitHub (perfil o repositorio)
+                          GitHub (usuario o enlace)
                           {event.requireGithub ? (
                             <span className="text-[#F0B90B]">*</span>
                           ) : (
@@ -972,7 +972,7 @@ export function AttendeeEventView({
                           <button
                             type="button"
                             onClick={() =>
-                              setGithubUrl(`https://github.com/${ownProfile.githubUsername}`)
+                              setGithubUrl(`@${ownProfile.githubUsername}`)
                             }
                             className="min-h-[44px] text-left text-xs font-mono text-[#F0B90B] hover:underline [overflow-wrap:anywhere]"
                           >
@@ -982,18 +982,25 @@ export function AttendeeEventView({
                       </div>
                       <input
                         id="pow-github"
-                        type="url"
+                        type="text"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        aria-describedby="pow-github-hint"
                         required={event.requireGithub}
                         value={githubUrl}
                         onChange={(e) => setGithubUrl(e.target.value)}
                         placeholder={
                           ownProfile?.githubUsername
-                            ? `https://github.com/${ownProfile.githubUsername}`
-                            : 'https://github.com/tu-usuario'
+                            ? `@${ownProfile.githubUsername}`
+                            : '@tu-usuario'
                         }
                         maxLength={VALIDATION.GITHUB_URL_MAX}
-                        className="w-full min-w-0 px-3.5 py-3 min-h-[48px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-sm font-mono text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none transition-colors"
+                        className="w-full min-w-0 px-3.5 py-3 min-h-[48px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-base font-mono text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none transition-colors"
                       />
+                      <p id="pow-github-hint" className="text-xs text-[#B7BDC6]">
+                        Escribe @usuario, usuario o pega el enlace a tu perfil o repositorio.
+                      </p>
                     </div>
                   )}
 

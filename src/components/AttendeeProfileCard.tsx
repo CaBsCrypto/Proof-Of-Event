@@ -235,9 +235,12 @@ export function AttendeeProfileCard({
                 <input
                   id="compact-profile-github"
                   type="text"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={githubInput}
                   onChange={(e) => setGithubInput(e.target.value)}
-                  placeholder="ej. octocat"
+                  placeholder="ej. @octocat"
                   maxLength={120}
                   className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#0B0E11] border border-[#2B3139] text-sm font-mono text-[#EAECEF] placeholder:text-[#5E6673] focus:border-[#F0B90B] focus:outline-none"
                 />

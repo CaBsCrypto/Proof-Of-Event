@@ -87,6 +87,16 @@ export function normalizeUrlInput(raw: string): string {
   return `https://${trimmed}`;
 }
 
+// Keep the stored field a URL so admin, certificates, and offline sync use the same link.
+export function normalizeGithubSubmissionUrl(raw: string): string {
+  const trimmed = raw.trim();
+  const username = trimmed.replace(/^@/, '');
+  if (VALIDATION.GITHUB_USERNAME_PATTERN.test(username) && !username.includes('--')) {
+    return buildGithubProfileUrl(username);
+  }
+  return normalizeUrlInput(trimmed);
+}
+
 export function normalizeGithubUsername(raw: string): string {
   let cleaned = raw.trim();
   if (!cleaned) return '';
