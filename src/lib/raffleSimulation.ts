@@ -24,3 +24,24 @@ export function parseDemoNames(input: string): { id: string; name: string }[] {
   }
   return [...seen].map(([id, name]) => ({ id, name }));
 }
+
+const normalizeRotation = (angle: number) => ((angle % 360) + 360) % 360;
+
+/** The first sector is centered at twelve o'clock, where the pointer stays. */
+export function sectorAtPointer(rotation: number, sectors: number): number {
+  if (sectors < 1) return -1;
+  const width = 360 / sectors;
+  return Math.floor(normalizeRotation(-rotation + width / 2) / width);
+}
+
+export function landingRotation(start: number, index: number, sectors: number, turns: number): number {
+  const target = normalizeRotation((-index * 360) / sectors);
+  return start + turns * 360 + normalizeRotation(target - normalizeRotation(start));
+}
+
+/** Smooth acceleration, then a long, increasingly slow coast to the target. */
+export function wheelProgress(t: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  return 1 - (1 - t) ** 4 * (1 + 4 * t);
+}

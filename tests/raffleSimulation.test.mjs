@@ -31,3 +31,28 @@ test('custom name list trims, removes duplicates and caps at 30', () => {
   ]);
   assert.equal(parseDemoNames(Array.from({length: 40}, (_, i) => 'Demo '+i).join('\n')).length, 30);
 });
+
+test('every winner lands dead center on the fixed needle across all roster sizes', async () => {
+  const { landingRotation, sectorAtPointer } = await import('../src/lib/raffleSimulation.ts');
+  assert.equal(sectorAtPointer(0, 0), -1);
+  for (let size = 1; size <= 30; size++) {
+    for (let winner = 0; winner < size; winner++) {
+      for (const start of [-157, 0, 57, 2105]) {
+        const end = landingRotation(start, winner, size, 5);
+        assert.ok(end - start >= 5 * 360 && end - start < 6 * 360);
+        assert.equal(sectorAtPointer(end, size), winner);
+        assert.equal(sectorAtPointer(end + 0.49 * 360 / size, size), winner);
+        assert.equal(sectorAtPointer(end - 0.49 * 360 / size, size), winner);
+      }
+    }
+  }
+});
+
+test('wheel progress accelerates and coasts without overshooting or reversing', async () => {
+  const { wheelProgress } = await import('../src/lib/raffleSimulation.ts');
+  assert.equal(wheelProgress(0), 0);
+  assert.equal(wheelProgress(1), 1);
+  assert.ok(wheelProgress(.3) - wheelProgress(.2) > wheelProgress(.1));
+  assert.ok(1 - wheelProgress(.9) < wheelProgress(.1));
+  for (let i = 1; i <= 100; i++) assert.ok(wheelProgress(i / 100) > wheelProgress((i - 1) / 100));
+});

@@ -1,7 +1,7 @@
 # Sorteo de merch en vivo: plan de implementación
 
 ## Ensayo sin datos reales
-`/?view=simulacion`: escribe apodos de prueba, uno por línea, o usa la lista de ejemplo. La pantalla muestra el elenco y gira antes de revelar uno o más ganadores. No lee ni escribe en Firebase. Los resultados no son oficiales y no cambian el stock.
+`/?view=simulacion`: escribe apodos de prueba, uno por línea, o usa la lista de ejemplo. La rueda muestra los nombres o su número si hay más de 16 participantes. La aguja queda sobre el ganador; si eliges varios premios, el botón permite girar por el siguiente sin repetir ganadores. No lee ni escribe en Firebase. Los resultados no son oficiales y no cambian el stock.
 
 ## Experiencia del evento real
 - **Panel del organizador:** el Admin o Host del evento congela la lista de elegibles (solo entregas aprobadas en el sorteo, sin ganadores previos). Muestra cuántas personas participan y qué premios quedan. Puede cancelar antes de iniciar. Un único botón lleva a la confirmación final.

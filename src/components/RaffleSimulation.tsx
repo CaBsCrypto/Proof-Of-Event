@@ -1,123 +1,233 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Dices, Gift, Sparkles } from 'lucide-react';
-import { drawSimulatedWinners, parseDemoNames } from '@/src/lib/raffleSimulation';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Gift, RotateCw, Sparkles, Trophy, Users } from 'lucide-react';
+import { drawSimulatedWinners, landingRotation, parseDemoNames, sectorAtPointer, wheelProgress } from '@/src/lib/raffleSimulation';
+import './raffle-simulation.css';
 
-const DEMO_NAMES = ['Amaya Demo', 'Bruno Demo', 'Catalina Demo', 'Dante Demo',
-  'Elena Demo', 'Francisco Demo', 'Gabriela Demo', 'Hugo Demo'].join('\n');
-type DemoParticipant = ReturnType<typeof parseDemoNames>[number];
+const DEMO_NAMES = ['Amaya', 'Bruno', 'Catalina', 'Dante', 'Elena', 'Francisco', 'Gabriela', 'Hugo'].join('\n');
+const COLORS = ['#fbd46b', '#7951e1', '#14766f', '#f19f79', '#304b9c', '#f8cc95', '#5641a0', '#166851'];
+const INKS = ['#271a03', '#fff', '#fff', '#30160e', '#fff', '#2a1604', '#fff', '#fff'];
+const number = (index: number) => String(index + 1).padStart(2, '0');
+type Person = ReturnType<typeof parseDemoNames>[number];
+type Phase = 'idle' | 'spinning' | 'reveal';
+function xy(degrees: number, radius: number) {
+  const angle = degrees * Math.PI / 180;
+  return `${radius * Math.sin(angle)} ${-radius * Math.cos(angle)}`;
+}
+function shorten(name: string, max: number) {
+  const chars = Array.from(name);
+  return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : name;
+}
+
+const Wheel = memo(function Wheel({ people, winner, rotor }: {
+  people: Person[]; winner?: string; rotor: (node: SVGGElement | null) => void;
+}) {
+  const width = 360 / Math.max(people.length, 1);
+  return (
+    <svg className="raffle-wheel" viewBox="-218 -218 436 436" aria-hidden="true">
+      <defs>
+        <linearGradient id="raffle-rim" x2=".85" y2="1">
+          <stop stopColor="#fff0b9" /><stop offset=".38" stopColor="#bb8031" />
+          <stop offset=".68" stopColor="#f5cb77" /><stop offset="1" stopColor="#7a501f" />
+        </linearGradient>
+        <radialGradient id="raffle-gloss" cx=".35" cy=".25" r=".8">
+          <stop stopColor="#fff" stopOpacity=".16" /><stop offset=".52" stopOpacity="0" />
+          <stop offset="1" stopColor="#050409" stopOpacity=".23" />
+        </radialGradient>
+      </defs>
+      <circle r="207" fill="#100c16" stroke="url(#raffle-rim)" strokeWidth="7" />
+      <g ref={rotor}>
+        {people.length === 0 && <circle r="185" fill="#211b2c" stroke="#453b51" strokeWidth="2" strokeDasharray="5 6" />}
+        {people.map((person, i) => {
+          const angle = i * width;
+          const path = `M 0 0 L ${xy(angle - width / 2, 188)} A 188 188 0 ${width > 180 ? 1 : 0} 1 ${xy(angle + width / 2, 188)} Z`;
+          const flip = angle > 90 && angle < 270;
+          const selected = person.id === winner;
+          const palette = (i === people.length - 1 && i % COLORS.length === 0 && i > 0) ? 6 : i % COLORS.length;
+          const label = people.length > 16 ? number(i) : shorten(person.name, 10);
+          const mark = { fill: COLORS[palette], stroke: selected ? '#fff4c9' : '#181222', strokeWidth: selected ? 3.5 : 1.25 };
+          return (
+            <g key={person.id} data-sector={i} data-winner={selected || undefined}>
+              {people.length === 1 ? <circle r="187" {...mark} /> : <path d={path} {...mark} />}
+              <text transform={`rotate(${angle - 90}) translate(${people.length > 16 ? 154 : 119} 0) rotate(${flip ? 180 : 0})`}
+                textAnchor="middle" dominantBaseline="central" fill={INKS[palette]}
+                fontSize={people.length > 16 ? 17 : 22} fontWeight={800}
+                textLength={people.length <= 16 && Array.from(label).length >= 9 ? 111 : undefined} lengthAdjust="spacingAndGlyphs">
+                {label}
+              </text>
+            </g>
+          );
+        })}
+        <circle r="188" fill="url(#raffle-gloss)" />
+        {Array.from({ length: 48 }, (_, i) => (
+          <circle key={i} cy="-198" r={i % 4 === 0 ? 3 : 1.5} transform={`rotate(${i * 7.5})`}
+            fill={i % 4 === 0 ? '#ffe1a5' : '#bd8450'} />
+        ))}
+      </g>
+      <circle r="39" fill="#171220" stroke="url(#raffle-rim)" strokeWidth="4" />
+      <circle r="30" fill="none" stroke="#7a5b3b" strokeWidth="1" />
+      <path d="M0 -17 5 -5 17 0 5 5 0 17 -5 5 -17 0 -5 -5Z" fill="#ffda87" />
+    </svg>
+  );
+});
 
 export default function RaffleSimulation() {
   const [names, setNames] = useState(DEMO_NAMES);
-  const roster = parseDemoNames(names);
+  const roster = useMemo(() => parseDemoNames(names), [names]);
   const [count, setCount] = useState(1);
-  const [drawing, setDrawing] = useState(false);
-  const [spotlight, setSpotlight] = useState('');
-  const [winners, setWinners] = useState<DemoParticipant[]>([]);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-  useEffect(() => () => {
-    if (timer.current !== null) clearInterval(timer.current);
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [winners, setWinners] = useState<Person[]>([]);
+  const [excluded, setExcluded] = useState<Person[]>([]);
+  const [spot, setSpot] = useState(0);
+  const wheelPeople = useMemo(() => roster.filter((person) => !excluded.some((p) => p.id === person.id)), [roster, excluded]);
+  const frame = useRef(0);
+  const angle = useRef(0);
+  const rotor = useRef<SVGGElement | null>(null);
+  const isDrawing = useRef(false);
+  const lastIndex = useRef(-1);
+  const skip = useRef<(() => void) | null>(null);
+  const attachRotor = useCallback((el: SVGGElement | null) => {
+    rotor.current = el;
+    el?.setAttribute('transform', `rotate(${angle.current})`);
   }, []);
+  const paint = (rotation: number, size: number) => {
+    angle.current = rotation;
+    rotor.current?.setAttribute('transform', `rotate(${rotation})`);
+    const index = sectorAtPointer(rotation, size);
+    if (index !== lastIndex.current) {
+      lastIndex.current = index;
+      setSpot(index);
+    }
+  };
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
+  const drawing = phase === 'spinning';
+  const nextPrize = phase === 'reveal' && winners.length < count;
+  const lastWinner = phase === 'reveal' ? winners.at(-1) : undefined;
+  const currentPrize = Math.min(count, winners.length + (lastWinner ? 0 : 1));
+
+  const reset = (size: number) => {
+    setPhase('idle');
+    setWinners([]);
+    setExcluded([]);
+    paint(0, size);
+  };
   const updateNames = (next: string) => {
     setNames(next);
-    setCount((prev) => Math.max(1, Math.min(prev, parseDemoNames(next).length)));
-    setWinners([]);
+    const size = parseDemoNames(next).length;
+    setCount((prev) => Math.max(1, Math.min(prev, size)));
+    reset(size);
   };
-
   const play = () => {
-    if (timer.current !== null || roster.length === 0) return;
-    const selected = drawSimulatedWinners(roster, count);
-    setWinners([]);
+    if (isDrawing.current || !roster.length) return;
+    const previous = nextPrize ? winners : [];
+    const available = roster.filter((person) => !previous.some((p) => p.id === person.id));
+    const [winner] = drawSimulatedWinners(available, 1);
+    if (!winner) return;
+    const index = available.indexOf(winner);
+    const start = 0;
+    const target = landingRotation(start, index, available.length, 5);
+    const duration = previous.length ? 3000 : 4200;
+    setWinners(previous);
+    setExcluded(previous);
+    paint(start, available.length);
+
+    const finish = () => {
+      cancelAnimationFrame(frame.current);
+      paint(((target % 360) + 360) % 360, available.length);
+      setWinners([...previous, winner]);
+      setPhase('reveal');
+      isDrawing.current = false;
+      skip.current = null;
+    };
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setWinners(selected);
+      finish();
       return;
     }
-    let step = 0;
-    setSpotlight(roster[0].name);
-    setDrawing(true);
-    timer.current = setInterval(() => {
-      step += 1;
-      if (step < Math.max(12, roster.length)) {
-        setSpotlight(roster[step % roster.length].name);
-        return;
-      }
-      if (timer.current !== null) clearInterval(timer.current);
-      timer.current = null;
-      setDrawing(false);
-      setWinners(selected);
-    }, 105);
+    isDrawing.current = true;
+    skip.current = finish;
+    setPhase('spinning');
+    let began: number | undefined;
+    const tick = (time: number) => {
+      began ??= time;
+      const t = (time - began) / duration;
+      if (t >= 1) { finish(); return; }
+      paint(start + (target - start) * wheelProgress(t), available.length);
+      frame.current = requestAnimationFrame(tick);
+    };
+    frame.current = requestAnimationFrame(tick);
   };
 
   return (
-    <main className="event-shell min-h-screen py-4 sm:py-8 text-[#EAECEF]">
-      <a href="/?view=portal" className="inline-flex min-h-[44px] items-center gap-2 text-sm text-[#B7BDC6] hover:text-[#F0B90B]">
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Volver al portal
-      </a>
-      <div className="mt-3 rounded-2xl border border-[#2B3139] bg-[#181A20] bnb-hero-grid p-4 sm:p-8">
-        <p className="text-sm font-semibold text-[#F0B90B]">SIMULACIÓN</p>
-        <h1 className="mt-2 font-display text-2xl font-bold sm:text-4xl">Ensayo de sorteo de merch</h1>
-        <p className="mt-2 text-sm text-[#B7BDC6] sm:text-base">
-          No se guardan resultados ni cambia stock. Es un sorteo de práctica con nombres de prueba, sin pagos. No pegues datos personales.
-        </p>
+    <main className="event-shell raffle-page">
+      <header className="raffle-top">
+        <a href="/?view=portal"><ArrowLeft size={16} aria-hidden="true" /> Volver al portal</a>
+        <span className="raffle-badge"><span /> Modo ensayo</span>
+      </header>
+      <div className="raffle-intro">
+        <p className="raffle-kicker">PROOF OF EVENT <span> / </span> MERCH</p>
+        <h1>Ruleta de <em>merch</em></h1>
+        <p>Prueba el sorteo con nombres ficticios. No se guarda ningún resultado ni cambia el stock.</p>
       </div>
 
-      <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <section aria-labelledby="simulation-draw" className="min-w-0 rounded-2xl border border-[#2B3139] bg-[#181A20] p-4 sm:p-6">
-          <h2 id="simulation-draw" className="font-display text-lg font-semibold">Haz girar el sorteo</h2>
-          <div className="mt-3 grid gap-2 min-[420px]:grid-cols-[minmax(0,1fr)_auto] min-[420px]:items-end">
-            <label className="grid gap-1 text-sm" htmlFor="simulation-prizes">
-              Premios de prueba
-              <select id="simulation-prizes" value={roster.length ? count : ''} disabled={drawing || !roster.length} onChange={(event) => {
-                setCount(Number(event.target.value));
-                setWinners([]);
-              }} className="min-h-[48px] min-w-0 rounded-xl border border-[#474D57] bg-[#0B0E11] px-3 text-base disabled:opacity-60">
-                {!roster.length && <option value="">Agrega participantes</option>}
-                {roster.map((person, i) => <option key={person.id} value={i + 1}>{i + 1} {i === 0 ? 'premio' : 'premios'}</option>)}
-              </select>
-            </label>
-            <button type="button" onClick={play} disabled={drawing || !roster.length}
-              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#F0B90B] px-4 py-2 text-sm font-semibold text-[#0B0E11] hover:bg-[#FCD535] disabled:opacity-60">
-              <Dices className={`size-5 shrink-0 ${drawing ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />
-              {drawing ? 'Girando…' : winners.length ? 'Volver a girar' : 'Girar simulación'}
+      <div className="raffle-layout">
+        <section aria-labelledby="simulation-draw" className="raffle-panel raffle-stage" data-phase={phase}>
+          <div className="raffle-stage-top">
+            <h2 id="simulation-draw"><Sparkles size={16} aria-hidden="true" /> La ruleta</h2>
+            <span>{roster.length ? `Premio ${currentPrize} de ${count}` : 'Sin participantes'}</span>
+          </div>
+          <div className="raffle-wheel-wrap">
+            <div className="raffle-needle" aria-hidden="true"><svg viewBox="0 0 38 48"><path d="M4 5Q19 -2 34 5L30 24 19 45 8 24Z" fill="#ffdc86" stroke="#371e13" strokeWidth="2" /><path d="M19 8 19 36 28 19 29 8Z" fill="#d88b38" /></svg></div>
+            <Wheel people={wheelPeople} winner={lastWinner?.id} rotor={attachRotor} />
+          </div>
+          <div className="raffle-spot" role="status" aria-live="polite" aria-atomic="true">
+            {lastWinner ? (
+              <div className="raffle-reveal" key={lastWinner.id}>
+                <span><Trophy size={14} aria-hidden="true" /> Ganador de prueba · Premio {winners.length}</span>
+                <strong>{lastWinner.name}</strong>
+              </div>
+            ) : drawing ? (
+              <><span>Pasando por la aguja</span><strong aria-hidden="true">{wheelPeople[spot]?.name}</strong></>
+            ) : (
+              <><span>{roster.length ? 'Todo listo' : 'Faltan participantes'}</span><strong>{roster.length ? '¿Quién se lleva el merch?' : 'Agrega un nombre para empezar'}</strong></>
+            )}
+          </div>
+          <div className="raffle-controls">
+            <button type="button" className="raffle-cta" onClick={play} disabled={drawing || !roster.length}>
+              {nextPrize ? <ArrowRight size={20} aria-hidden="true" /> : <RotateCw size={20} aria-hidden="true" />}
+              {drawing ? 'Girando…' : nextPrize ? 'Girar por el siguiente premio' : winners.length ? 'Empezar otra ronda' : 'Girar ruleta'}
             </button>
-          </div>
-          {drawing && <p aria-hidden="true" className="mt-4 break-words rounded-xl border border-[#F0B90B]/60 bg-[#0B0E11] p-3 text-center font-display text-lg text-[#F0B90B]">{spotlight}</p>}
-          <div className="mt-4" role="status" aria-live="polite" aria-atomic="true">
-            {drawing ? <p className="text-sm text-[#B7BDC6]">Seleccionando ganadores de prueba…</p>
-              : winners.length > 0 ? (
-                <div>
-                  <p className="flex items-center gap-2 font-semibold text-[#F0B90B]">
-                    <Gift className="size-4" aria-hidden="true" />
-                    {winners.length === 1 ? 'Ganador de prueba' : 'Ganadores de prueba'}
-                  </p>
-                  <ol className="mt-2 list-inside list-decimal space-y-1">
-                    {winners.map((person) => <li key={person.id} className="rounded-lg bg-[#0B0E11] px-3 py-2 text-sm [overflow-wrap:anywhere]">{person.name}</li>)}
-                  </ol>
-                  <p className="mt-2 text-xs text-[#B7BDC6]">Al volver a girar se usa la lista de ensayo completa.</p>
-                </div>
-              ) : <p className="text-sm text-[#B7BDC6]">Aquí aparecerá el resultado de la simulación.</p>}
+            {drawing ? <button className="raffle-link" type="button" onClick={() => skip.current?.()}>Saltar animación</button>
+              : <a className="raffle-link raffle-edit" href="#simulation-roster">Editar nombres y premios</a>}
           </div>
         </section>
-        <section aria-labelledby="simulation-roster" className="min-w-0 rounded-2xl border border-[#2B3139] bg-[#181A20] p-4 sm:p-6">
-          <h2 id="simulation-roster" className="flex items-center gap-2 font-display text-lg font-semibold">
-            <Sparkles className="size-4 shrink-0 text-[#F0B90B]" aria-hidden="true" />
-            Participantes de ensayo ({roster.length})
-          </h2>
-          <label className="mt-3 block text-sm" htmlFor="simulation-names">Nombres de prueba, uno por línea</label>
-          <textarea id="simulation-names" value={names} onChange={(event) => updateNames(event.target.value)}
-            rows={4} maxLength={1800} disabled={drawing} className="mt-1 block w-full resize-y rounded-lg border border-[#474D57] bg-[#0B0E11] p-2 text-base" />
-          <div className="mt-2 flex items-center justify-between gap-3">
-            <span className="text-xs text-[#B7BDC6]">Hasta 30 nombres distintos.</span>
-            <button type="button" disabled={drawing} onClick={() => updateNames(DEMO_NAMES)}
-              className="min-h-[44px] shrink-0 rounded-lg px-2 text-sm font-semibold text-[#F0B90B]">Restaurar demo</button>
-          </div>
-          <ul className="mt-2 grid max-h-52 gap-2 overflow-auto min-[355px]:grid-cols-2">
-            {roster.map((person) => (
-              <li key={person.id} className="min-w-0 rounded-lg border border-[#2B3139] px-3 py-2 text-sm [overflow-wrap:anywhere]">{person.name}</li>
-            ))}
-          </ul>
-        </section>
+
+        <div className="raffle-side">
+          <section aria-labelledby="simulation-roster" className="raffle-panel raffle-settings">
+            <p className="raffle-kicker">CONFIGURA TU ENSAYO</p>
+            <h2 id="simulation-roster"><Users size={19} aria-hidden="true" /> Participantes <span>{roster.length}</span></h2>
+            <label htmlFor="simulation-names">Nombres o apodos de prueba</label>
+            <textarea id="simulation-names" value={names} onChange={(event) => updateNames(event.target.value)}
+              rows={4} maxLength={1800} disabled={drawing} spellCheck={false} aria-describedby="raffle-name-help" />
+            <div className="raffle-hints">
+              <small id="raffle-name-help">Uno por línea · Hasta 30 distintos</small>
+              <button type="button" className="raffle-link" disabled={drawing} onClick={() => updateNames(DEMO_NAMES)}>Restaurar demo</button>
+            </div>
+            <label htmlFor="simulation-prizes">Premios de prueba</label>
+            <select id="simulation-prizes" value={roster.length ? count : ''} disabled={drawing || !roster.length}
+              onChange={(event) => { setCount(Number(event.target.value)); reset(roster.length); }}>
+              {!roster.length && <option value="">Agrega participantes</option>}
+              {roster.map((person, i) => <option key={person.id} value={i + 1}>{i + 1} {i === 0 ? 'premio' : 'premios'}</option>)}
+            </select>
+            {!!wheelPeople.length && <div className="raffle-roster">
+              <p>{wheelPeople.length > 16 ? 'Número en la rueda' : 'En la rueda'}</p>
+              <ul aria-label="Lista de la rueda">{wheelPeople.map((person, i) => <li key={person.id}><b>{number(i)}</b>{person.name}</li>)}</ul>
+            </div>}
+          </section>
+          {!!winners.length && <section className="raffle-panel raffle-results" aria-labelledby="simulation-results">
+            <h2 id="simulation-results"><Gift size={18} aria-hidden="true" /> Ganadores de esta ronda</h2>
+            <ol>{winners.map((person, i) => <li key={person.id}><b>{number(i)}</b>{person.name}</li>)}</ol>
+          </section>}
+        </div>
       </div>
     </main>
   );
